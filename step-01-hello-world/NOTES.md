@@ -52,6 +52,7 @@ If one `McpServer` were created at module level, every request handled by the sa
 - Claude: open Customize, then Connectors, then Add custom connector, and paste the URL above. The Free plan allows one custom connector, so remove the previous step's connector first.
 - ChatGPT: open Settings, then Plugins, add a custom MCP server with the URL above, no authentication. Call a tool with `@`.
 - Test prompt: "Use the learn-mcp-step-01 connector to greet Ayesha, then tell me the time in Asia/Karachi."
+- Result: both clients called `greet` and then `get_time` with `Asia/Karachi` and showed the replies (`claude.png`, `chatgpt.png`).
 
 ## Reflection
 
