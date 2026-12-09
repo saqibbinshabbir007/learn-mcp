@@ -53,9 +53,10 @@ export function registerNoteResources(server: McpServer, store: NotesStore): voi
         "",
         note.text,
         "",
-        `Saved: ${note.createdAt}`,
-        note.followUpOn ? `Follow up on: ${note.followUpOn}` : null,
-        note.tags.length ? `Tags: ${note.tags.join(", ")}` : null,
+        // A markdown list, so each detail stays on its own line when a client renders it.
+        `- Saved: ${note.createdAt}`,
+        note.followUpOn ? `- Follow up on: ${note.followUpOn}` : null,
+        note.tags.length ? `- Tags: ${note.tags.join(", ")}` : null,
       ].filter((line): line is string => line !== null);
       return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: lines.join("\n") }] };
     },

@@ -64,11 +64,11 @@ A skill served over MCP (step 10) is a reusable procedure the **model** loads wh
 - `resources/read` checks the ID in the URI with the same UUID schema as the tools, so a URI such as `note://../../secrets` is refused with the spec's resource-not-found error instead of touching KV.
 - Tags are lowercased and limited to letters, digits and hyphens, up to 30 characters and five per note.
 
-## How to try it in each client
+## How I tested it in each client
 
-- **Claude (claude.ai or Desktop):** add the URL as a custom connector. Use the attach (+) menu, choose the connector, and pick a note to attach it as a resource. Run the prompt from the same menu: pick `summarize_notes` and enter a tag.
-- **ChatGPT:** add the URL as a custom MCP server in Settings, Plugins. ChatGPT calls the tools, but it does not offer a way to attach an MCP resource or run an MCP prompt from its menus, so for those two I use the MCP Inspector.
-- **MCP Inspector:** `npm run inspector`, connect to the URL with Streamable HTTP, then open the Resources tab (list and read a note) and the Prompts tab (get `summarize_notes` with a tag).
+- **Claude (claude.ai):** I added the URL as a custom connector. Claude used the tools to save two tagged notes and then followed the same steps as the prompt: it listed the notes, read each one in full and grouped the summary by account with the follow-ups first (`claude.png`). In the current claude.ai interface, a custom connector's attach menu only has an on or off switch, so I could not attach a `note://` resource or pick an MCP prompt from a menu there.
+- **ChatGPT:** added as a custom MCP server in Settings, Plugins. ChatGPT calls the tools, but it has no menu to attach an MCP resource or run an MCP prompt.
+- **MCP Inspector:** because neither client shows resources or prompts yet, I checked both against the live server in the MCP Inspector (`npm run inspector`, Streamable HTTP). `inspector-resource.jpg` shows `resources/list` with both notes and the template, and `resources/read` returning the Karachi Foods note. `inspector-prompt.jpg` shows `prompts/get` for `summarize_notes` with the tag `pricing`.
 
 ## Run, test and deploy
 
