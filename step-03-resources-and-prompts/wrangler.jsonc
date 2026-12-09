@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-03",
+  "main": "src/index.ts",
+  // Set to the day this step was created, in UTC. A local date ahead of UTC is rejected.
+  "compatibility_date": "2026-12-09",
+  "observability": { "enabled": true },
+  "kv_namespaces": [
+    // Notes live in KV so every copy of the Worker sees the same data.
+    { "binding": "NOTES", "id": "65613bfc075049819cba2e446c57f53e" }
+  ]
+}
