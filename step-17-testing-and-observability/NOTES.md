@@ -1,0 +1,115 @@
+# Step 17: Testing and Observability
+
+Live MCP URL: https://learn-mcp-step-17.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status" below)
+
+## What I did
+
+- **Tests.** The suite runs in the Workers runtime with Cloudflare's Vitest plugin and our real bindings, against a real Postgres with pgvector. It has 195 tests in 18 files:
+  - unit tests for the core logic: CSV parsing, schemas, confirmations, spans;
+  - integration tests that call `/mcp` as real signed-in users;
+  - the cross-tenant suites, which prove one company cannot see or change another's data.
+- **Evals.** `evals/` has 30 prompts from a sales manager and staff, each with the expected tool, arguments and widget. `npm run evals` runs the automated part. There is also a manual pass sheet and a review of the whole tool set.
+- **Observability.**
+  - One structured JSON log line per tool call.
+  - Workers Logs and traces on for every request.
+  - Custom spans around tool calls, tenant transactions, queue sends and Workflow calls.
+  - `OBSERVABILITY.md` says where to look when something breaks.
+- **Architecture.** `ARCHITECTURE.md` lists nine boundaries, and `scripts/check-architecture.sh` enforces them. CI runs it and the tests on every push.
+
+## The test plan, and what each layer catches
+
+| Layer | Catches | Misses |
+| --- | --- | --- |
+| Unit tests (CSV parser, schemas, codec, span helper) | Logic bugs in one function, fast and exact | Wiring: auth, scopes, tenant context, the SDK |
+| Integration tests over MCP (signed-in users, real D1, Postgres, Durable Objects, queues, Workflows) | Anything a real client would hit: auth, scopes, row-level security, confirmations, background work, Tasks and Events | Whether a model picks the right tool from a plain-English request |
+| Cross-tenant suites (step 7 on) | A leak or a write across companies, including planted bugs | Same as above |
+| Evals (choice only, then the connector) | Tool names, descriptions and schemas that confuse the model; overlapping tools | Widgets: the connector returns none |
+| Manual pass in claude.ai, Desktop and ChatGPT | Widgets, forms, client quirks, the real experience | Anything not in the 30 prompts |
+
+**What each part of the server is tested by:**
+
+- every tool, resource and skill: the sales, company, drafts, search, imports, reports, tasks, events and security suites;
+- widgets: the widget resource tests plus the manual pass;
+- Durable Objects: drafts, rate limits and subscriptions;
+- queue consumers: imports and events, including retries and dead letters;
+- the Workflow: the reports suite;
+- Tasks and Events: their own suites;
+- auth: the auth-flow and security suites;
+- isolation: the isolation matrix and the cross-tenant suite.
+
+## The architecture check
+
+I wrote the rules from what the code does today:
+
+- only `src/sales/db.ts` imports the driver, opens a transaction or sets the tenant;
+- only the router reads connection strings;
+- only the stub names Durable Objects;
+- only the tenant context builds `org:` names;
+- only `index.ts` reads secrets;
+- no tool input has a company or user ID;
+- outbound HTTP only from four files.
+
+The first run failed on two places I had not changed:
+
+- a comment in `src/sales/tools.ts` mentioning `forTenant()`;
+- the Worker's own `async fetch(...)` handler.
+
+Both were the rule's pattern, not real crossings. So the check now skips comment lines, and the fetch rule matches calls, not method definitions. The code was right and the rule was too broad.
+
+Then, on purpose, I added `import { Client } from "pg";` to the top of `src/sales/tools.ts` without committing it, and ran the check. It printed:
+
+```text
+FAIL [driver import] src/sales/tools.ts:1:import { Client } from "pg";
+check-architecture: 1 rule violation(s). See ARCHITECTURE.md.
+```
+
+and exited with code 1. I undid the edit, and it printed `check-architecture: all 9 rules hold.` I also renamed `src` for a moment: the check exited with code 2 and `folder src is missing, so the rules cannot be checked`, so a missing folder fails instead of passing.
+
+## Evals
+
+- **Choice only.** `scripts/evals.ts` reads the tool definitions from the staging server's `tools/list`, or from `evals/tools.json` when no server is given. A test keeps `tools.json` equal to the real `tools/list`. The script sends each prompt to the Claude API with those tools and records the tool and arguments the model chose. Nothing runs.
+- **Connector run.** With `EVAL_SERVER_URL` and `EVAL_TOKEN` set, it sends the 19 read-only prompts with the staging server attached through the MCP connector, which really calls the tools. Write prompts stay out, and widgets are checked by hand.
+- **Results** go to `evals/results/<date>-choice.md` and `<date>-connector.md`.
+
+My Anthropic API key has no credits yet. So the automated run is ready but not run, and the full manual pass in `evals/manual-pass.md` stands in for it, as the step allows: all 30 prompts in claude.ai and ChatGPT, with first-pass and final results.
+
+`evals/tool-review.md` reviews the whole tool set and proposes seven changes for me to decide. The main ones:
+
+- "what's new?" sits between `list_recent_events` and `list_orders`;
+- `generate_sales_report` and `start_sales_report` start the same Workflow;
+- there are three ways to make an order.
+
+## One tool end to end: list_orders, with its trace
+
+1. A request reaches `/mcp`. The guard verifies the token and the `stockroom:read` scope and resolves the company.
+2. The `tool list_orders` span opens.
+3. The handler calls `db.read`. That is one span with `stockroom.org_id` and `stockroom.tier`, and inside it the Hyperdrive query that Cloudflare traces on its own.
+4. The result carries the untrusted-content mark and the orders-table widget.
+5. When the span closes, one log line is written: `{"event":"tool_call","tool":"list_orders","orgId":...,"outcome":"ok","durationMs":...}`. One `audit_log` row is written too, with the same `requestId`.
+
+## One tenant-isolation decision
+
+Log lines and span attributes carry `orgId`, but never record text, emails or arguments. A support engineer looking at one company's problem can filter by `orgId` and see only that company's calls. The logs themselves hold nothing from another company's records that could leak through a dashboard or an export. `test/observability.test.ts` checks that a call with a customer name in its arguments leaves no trace of that name in the logs.
+
+## Deploy status
+
+As in steps 14 to 16, the account is at the free plan's 10 D1 databases. So `wrangler.jsonc` has a placeholder D1 ID until I pick an option from `docs/costs-and-cleanup.md`. The step's own resources are created:
+
+- KV `learn-mcp-step-17-cache`;
+- queues `learn-mcp-step-17-order-imports` and `learn-mcp-step-17-events`, each with its `-dlq`.
+
+After deploying I will:
+
+- run `wrangler secret put BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET`;
+- trigger calls from Claude and ChatGPT;
+- take the screenshots of passing CI, the eval results and a trace of a tool call in the dashboard.
+
+## Tested in Claude and ChatGPT
+
+(Added after deploying and running the manual pass.)
+
+## Reflection
+
+- **What I learned:** tests, evals and observability answer different questions: does the code work, does the model use it right, and what happened in production. None of them replaces the others.
+- **What was hard:** writing architecture rules a text search can enforce without false alarms. My first rules flagged a comment and the Worker's own `fetch` handler, and I had to decide whether the rule or the code was wrong.
+- **What I will learn next on my own:** exporting Workers traces to an OpenTelemetry backend, and running the evals on every pull request with a fixed budget.
