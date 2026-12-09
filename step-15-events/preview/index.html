@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Stockroom widget preview</title>
+    <style>
+      body { margin: 0; padding: 24px; font: 14px system-ui, sans-serif; background: #f4f4f1; color: #222; }
+      body.dark { background: #191918; color: #eee; }
+      .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+      .frame { max-width: 720px; margin-bottom: 24px; }
+      .frame h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; margin: 0 0 6px; }
+      iframe { width: 100%; border: 0; display: block; }
+      pre { font-size: 11px; opacity: 0.7; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div class="bar"><strong>Widget preview</strong><label><input type="checkbox" id="dark" /> Dark</label></div>
+    <div id="frames"></div>
+    <pre id="log"></pre>
+    <script type="module" src="./host.ts"></script>
+  </body>
+</html>
