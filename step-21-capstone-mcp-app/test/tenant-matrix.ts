@@ -10,27 +10,20 @@ import type { Client } from "pg";
 // refused write does not end the transaction.
 
 export const BUSINESS_TABLES = [
-  "customers",
-  "categories",
+  "company_settings",
+  "suppliers",
   "products",
-  "orders",
-  "order_items",
-  "staging.flat_sales",
-  "policy_documents",
-  "policy_passages",
-  "company_playbooks",
-  "imports",
-  "import_rows",
-  "sales_reports",
-  "event_outbox",
-  "event_subscribers",
+  "supplier_products",
+  "purchase_orders",
+  "purchase_order_lines",
+  "stock_movements",
   "audit_log",
   "company_plans",
   "checkout_sessions",
   "stripe_events",
 ] as const;
 
-// Refused by a policy, or by a missing privilege (the flat sheet is read only).
+// Refused by a policy, or by a missing privilege (the stock ledger is append only).
 const RLS_REFUSAL = /row-level security|permission denied/;
 
 async function attempt(client: Client, sql: string, params: unknown[]): Promise<{ rowCount: number; error?: string }> {

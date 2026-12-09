@@ -1,14 +1,14 @@
-// Copies the demo company's sales data into your own company, so the account
-// you sign in with from Claude or ChatGPT has data to ask about.
+// Adds the demo inventory (suppliers, products, stock and purchase orders) to
+// your own company, so the account you sign in with from Claude or ChatGPT has
+// a stockroom to ask about. Run it once per company.
 //
 //   npm run db:seed -- <your company ID>                       shared database
-//   npm run db:seed -- <your company ID> --target=enterprise   a dedicated company's database
 //
 // Find your company ID in D1 after signing in once:
 //   npx wrangler d1 execute learn-mcp-step-21-auth --remote \
 //     --command "SELECT o.id, o.name FROM organization o"
 import pg from "pg";
-import { DEMO_ORG_ID, copyCompany } from "./lib/copy-company.ts";
+import { seedDemoInventory } from "./lib/demo-inventory.ts";
 import { selectDatabases } from "./lib/databases.ts";
 
 const target = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
@@ -27,8 +27,8 @@ const client = new pg.Client({ connectionString });
 client.on("error", (error) => console.error(`connection error: ${error.message}`));
 await client.connect();
 try {
-  const rows = await copyCompany(client, DEMO_ORG_ID, target);
-  console.log(`Copied ${rows} rows of demo sales data into company ${target}.`);
+  const rows = await seedDemoInventory(client, target);
+  console.log(`Added ${rows} rows of demo inventory to company ${target}.`);
 } finally {
   await client.end();
 }

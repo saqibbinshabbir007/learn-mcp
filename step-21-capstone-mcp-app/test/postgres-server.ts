@@ -2,10 +2,8 @@
 // mock, so a wrong statement fails here instead of in Claude.
 //
 // The server is a pgvector container (see npm run test:db), or the service
-// container in CI, given by PG_TEST_URL as its superuser. Each run creates two
-// fresh databases on it, the shared one and a stand-in for an enterprise
-// company's own Neon project, applies the migrations to both, and drops them
-// at the end. Runs in Node, from vitest.config.ts and test/global-setup.ts.
+// container in CI, given by PG_TEST_URL as its superuser. Each run creates a
+// fresh database on it, applies the migrations and drops it at the end. Runs in Node, from vitest.config.ts and test/global-setup.ts.
 import pg from "pg";
 import { applyMigrations } from "../scripts/lib/migrations.ts";
 
@@ -18,9 +16,7 @@ export interface TestPostgres {
   ownerUrl: string;
   /** stockroom_app: the connector role from migration 0006, which the Worker uses through Hyperdrive. */
   appUrl: string;
-  enterpriseOwnerUrl: string;
-  enterpriseAppUrl: string;
-  /** The two database names, for dropping them afterwards. */
+  /** The database names, for dropping them afterwards. */
   databases: string[];
 }
 
@@ -47,7 +43,6 @@ async function asSuperuser<T>(url: string, work: (client: pg.Client) => Promise<
 export async function startTestPostgres(serverUrl = process.env.PG_TEST_URL ?? DEFAULT_PG_TEST_URL): Promise<TestPostgres> {
   const run = crypto.randomUUID().slice(0, 8);
   const shared = `stockroom_${run}`;
-  const enterprise = `stockroom_enterprise_${run}`;
 
   try {
     await asSuperuser(serverUrl, async (admin) => {
@@ -58,7 +53,6 @@ export async function startTestPostgres(serverUrl = process.env.PG_TEST_URL ?? D
         END IF;
       END $$`);
       await admin.query(`CREATE DATABASE ${shared} OWNER stockroom_owner`);
-      await admin.query(`CREATE DATABASE ${enterprise} OWNER stockroom_owner`);
     });
   } catch (error) {
     throw new Error(
@@ -66,25 +60,14 @@ export async function startTestPostgres(serverUrl = process.env.PG_TEST_URL ?? D
     );
   }
 
-  // pgvector is not a trusted extension, so the superuser creates it first,
-  // as neon_superuser does on Neon. The migration's CREATE EXTENSION IF NOT EXISTS then does nothing.
-  for (const database of [shared, enterprise]) {
-    await asSuperuser(withDatabase(serverUrl, database), (admin) => admin.query("CREATE EXTENSION IF NOT EXISTS vector"));
-  }
-
-  // The same numbered migrations on both databases, as npm run db:migrate:all does.
   const ownerUrl = withDatabase(serverUrl, shared, "stockroom_owner");
-  const enterpriseOwnerUrl = withDatabase(serverUrl, enterprise, "stockroom_owner");
   await applyMigrations(ownerUrl);
-  await applyMigrations(enterpriseOwnerUrl);
 
   return {
     superUrl: withDatabase(serverUrl, shared),
     ownerUrl,
     appUrl: withDatabase(serverUrl, shared, "stockroom_app", "test-only"),
-    enterpriseOwnerUrl,
-    enterpriseAppUrl: withDatabase(serverUrl, enterprise, "stockroom_app", "test-only"),
-    databases: [shared, enterprise],
+    databases: [shared],
   };
 }
 

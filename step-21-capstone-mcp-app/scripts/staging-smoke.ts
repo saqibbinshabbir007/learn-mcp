@@ -2,14 +2,14 @@
 // CI against staging before the production approval, and by hand after a
 // release. It talks to the real Worker over HTTPS exactly as Claude and
 // ChatGPT do, so it checks what the unit and integration tests cannot: the
-// deployed config, secrets, bindings and the real D1, Neon and Workers AI.
+// deployed config, secrets, bindings and the real D1, Neon, KV and Durable Objects.
 //
 // 1. Discovery: /mcp without a token is a 401 that points to the metadata.
 // 2. Two new test users sign up (each gets a personal company), connect
 //    through OAuth with PKCE, and call tools.
-// 3. Tenant isolation: what one company writes (a policy document with a
-//    unique marker, a settings change) is invisible to the other, the member
-//    lists and audit logs are separate, and the IDs differ.
+// 3. Tenant isolation: what one company writes (a supplier and a product
+//    with a unique marker, a stock movement, a settings change) is invisible
+//    to the other, the member lists and audit logs are separate, and the IDs differ.
 //
 // After a production release, SMOKE_ANONYMOUS_ONLY=1 runs only step 1, so no
 // test users are created in production.
@@ -126,13 +126,18 @@ const whoA = (await tool(a.token, "who_am_i")).structuredContent;
 const whoB = (await tool(b.token, "who_am_i")).structuredContent;
 check("each user is signed in to their own company", whoA?.email === a.email && whoB?.email === b.email && whoA?.company !== whoB?.company);
 
-const marker = `smoke-${crypto.randomUUID().slice(0, 12)}`;
-await tool(a.token, "add_policy_document", { title: `Smoke test ${marker}`, slug: marker, text: `1. Orders tagged ${marker} ship from the smoke warehouse within two days.\n2. This policy exists only for the release smoke test.` });
-// Only the passages count: the result also echoes the question, which contains the marker.
-const passages = async (token: string) =>
-  JSON.stringify((await tool(token, "search_sales_policy", { question: `Where do orders tagged ${marker} ship from?` })).structuredContent?.passages ?? []);
-check("company A finds its own new policy", (await passages(a.token)).includes(marker));
-check("company B never sees company A's policy", !(await passages(b.token)).includes(marker));
+const marker = `smoke-${crypto.randomUUID().slice(0, 8)}`;
+const sku = `SMK-${marker.slice(6).toUpperCase()}`;
+await tool(a.token, "add_supplier", { name: `Smoke Supplier ${marker}` });
+await tool(a.token, "add_product", { sku, name: `Smoke product ${marker}`, reorder_point: 1, reorder_qty: 5, supplier: `Smoke Supplier ${marker}`, unit_cost: 10, opening_stock: 3 });
+await tool(a.token, "record_stock_movement", { sku, kind: "issue", quantity: 1, note: marker });
+const seen = async (token: string) =>
+  JSON.stringify([(await tool(token, "list_stock", { search: "Smoke product" })).structuredContent, (await tool(token, "list_suppliers")).structuredContent]);
+const product = (await tool(a.token, "get_product", { sku })).structuredContent;
+check("company A sees its own new product with the movement applied", product?.on_hand === 2 && (await seen(a.token)).includes(marker));
+check("company B never sees company A's supplier or product", !(await seen(b.token)).includes(marker));
+const guessed = await tool(b.token, "get_product", { sku });
+check("company B cannot read company A's product by its SKU", guessed.isError === true && !JSON.stringify(guessed).includes(marker));
 
 const before = JSON.stringify((await tool(b.token, "get_company_settings")).structuredContent);
 await tool(a.token, "update_company_settings", { currency: "AED" });
@@ -142,7 +147,7 @@ check("a settings change in company A leaves company B unchanged", before === af
 const membersB = JSON.stringify(await tool(b.token, "list_company_members"));
 check("company B's members do not include company A's user", !membersB.includes(a.email));
 const auditB = JSON.stringify(await tool(b.token, "list_audit_log", { limit: 100 }));
-check("company B's audit log has none of company A's calls", !auditB.includes("add_policy_document") && !auditB.includes("update_company_settings"));
+check("company B's audit log has none of company A's calls", !auditB.includes("add_supplier") && !auditB.includes("update_company_settings"));
 
 if (failures) {
   console.log(`smoke: ${failures} check(s) failed against ${new URL(BASE).host}.`);

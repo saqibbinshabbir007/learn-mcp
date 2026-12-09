@@ -1,37 +1,21 @@
 # Changelog
 
-The Stockroom sales server, from step 18 on. Versions follow semantic versioning (see `RELEASE.md`).
+Stockroom Inventory, Stockroom's second product. Versions follow semantic versioning (see `RELEASE.md`).
 
-## 1.1.0 (step 20)
+## 1.0.0 (step 21)
 
-- **Added:**
-  - three plans (Free, Team, Business) with monthly usage units, counted per company in a Durable Object and checked on every tool call;
-  - `get_my_plan` with its widget, and `upgrade_plan`, which opens Stripe Checkout (test mode) outside the chat;
-  - the Stripe webhook, which is the only thing that changes a plan;
-  - a confirmation before a call that uses a fifth or more of the plan;
-  - the `SHOW_UPGRADES` setting for the ChatGPT listing.
-- **Changed:**
-  - reports and imports stop if the company's plan ends while they are queued;
-  - every tool lists its title and all three hints.
-- **Users must:** nothing. Existing companies start on the free plan; their admins can upgrade.
-
-## 1.0.1 (step 19)
+First release of Stockroom Inventory. It starts from the sales server's platform (sign-in, tenancy, security, tests, environments and billing), with none of its sales features.
 
 - **Added:**
-  - `get_sales_kpis` and the KPI cards widget;
-  - the widget library.
-
-## 1.0.0 (step 18)
-
-First production release.
-
-- **Added:**
-  - staging and production environments, each with its own resources;
-  - the CI/CD pipeline, with a staging smoke check, an eval gate and an approved production deploy;
-  - `npm run check:environments`;
-  - the cross-client test plan and this release process.
-- **Carried over from steps 1 to 17:**
-  - 32 tools, 4 widgets and the skills;
-  - Durable Objects, queues, the report Workflow, and Tasks and Events;
-  - scopes, confirmations, the audit log, structured logs and traces.
-- **Users must:** connect again to the production URL. Tokens from earlier steps name a different audience.
+  - a new Neon schema: suppliers, products, supplier prices, purchase orders and their lines, and an append-only stock ledger with a `stock_on_hand` view, all under forced row-level security;
+  - stock tools: `list_stock`, `get_product`, `record_stock_movement`, `get_inventory_kpis`;
+  - catalog and supplier tools: `list_suppliers`, `get_supplier`, and for managers `add_product`, `set_reorder_rule`, `add_supplier`, `set_supplier_price`;
+  - purchasing tools: `open_reorder_form`, `create_purchase_order`, `list_purchase_orders`, `get_purchase_order`, `receive_purchase_order`, and for managers `approve_purchase_order` and `cancel_purchase_order` (confirmed by typing CANCEL);
+  - the purchase-order Workflow: waits up to seven days for a manager, re-checks authority and plan, records the order as sent, then waits for the delivery with up to three reminders before marking it overdue;
+  - a purchase-order draft built over several messages, in the user's Durable Object;
+  - four widgets: stock table, reorder form, purchase-order card and KPI dashboard;
+  - company settings for currency and reminder days;
+  - a 25-prompt eval set from a stockroom worker and a manager.
+- **Changed:** every metered call costs one unit; roles read as manager (company admin) and staff (member).
+- **Removed (sales server only):** orders and customers, search by meaning, skills, imports, reports, Tasks, Events, the enterprise tier and the directory listing pack.
+- **Users must:** connect to the new URL. It is a new server with its own sign-in database.

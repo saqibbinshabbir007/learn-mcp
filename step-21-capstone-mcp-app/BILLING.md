@@ -2,18 +2,15 @@
 
 ## The three plans
 
-The plans are rows in the Neon `plans` table (migration `0017_billing.sql`). Usage is counted in units: most tool calls cost 1.
+The plans are rows in the Neon `plans` table (migration `0005_billing.sql`). Usage is counted in units: every metered tool call costs 1.
 
 | Plan | Units a month | Price | Who it is for |
 | --- | --- | --- | --- |
-| Free | 1,000 | $0 | Trying Stockroom; a few people asking a few questions a day |
-| Team | 10,000 | $19 a month | A small distributor's sales team using it every day |
-| Business | 100,000 | $79 a month | Larger teams, many reports and imports |
+| Free | 1,000 | $0 | Trying Stockroom Inventory; one storekeeper checking stock a few times a day |
+| Team | 10,000 | $19 a month | A small distributor's stockroom: a few staff and a manager every day |
+| Business | 100,000 | $79 a month | Several stockrooms or a large team |
 
-**What costs more than 1 unit**, because it makes the Workflow, the queue and Neon do real work:
-
-- **Reports** cost 20 units per calendar month they cover. A one-year report is 240 units.
-- **Imports** cost 1 unit per started block of 10 rows. The largest import, 1,000 rows, is 100 units.
+Every call costs the same, because in this product every call is a short Neon transaction. The approval Workflow's own steps are not charged: the call that created the order paid for it.
 
 **Free tools.** `get_my_plan`, `upgrade_plan`, `who_am_i` and `list_my_companies` cost nothing. A company at its limit can always see why and upgrade.
 
@@ -23,7 +20,7 @@ At bootcamp scale the running costs are:
 
 - Workers Paid at $5 a month, with 10 million requests included;
 - the Neon free tier, or about $19 a month for a paid compute;
-- Durable Objects, Queues and Workflows, which cost cents at these volumes.
+- Durable Objects, KV and Workflows, which cost cents at these volumes.
 
 A busy Team company uses 10,000 calls a month. That is about 10,000 Worker requests, about 10,000 short Neon transactions and a few Durable Object calls each, well under a dollar of platform cost. So $19 covers its share with room for support and Stripe's fee (2.9% plus 30 cents).
 
@@ -37,14 +34,9 @@ The free plan is capped at 1,000 units so that a free company can never cost mor
 
    The webhook deletes that KV key when the plan changes.
 2. **On every tool call**, `meterTools` (`src/billing/meter.ts`) wraps every tool except the free ones, like the rate limit does. A new tool is metered by default.
-   - It works out the call's cost.
-   - A call that uses a fifth or more of the plan asks the user first. On the free plan, a year-long report is 240 of 1,000 units.
-   - It then spends the units in the company's `CompanyUsage` Durable Object.
-3. **In background work.** Reports and imports carry the plan they were started on.
-   - **The Workflow** re-reads the company's plan from Neon (never the cache) at the start, after a size confirmation, before saving and before publishing.
-   - **The import consumer** does the same before every row.
-
-   If the company has dropped below the starting plan, the work stops with a clear reason. A paid subscription that ends while a report waits for approval is the typical case.
+   - It spends one unit in the company's `CompanyUsage` Durable Object, which refuses atomically at the limit.
+   - At the limit, the call does nothing and says so, with when the limit resets and, for a manager, an upgrade link that opens outside the chat.
+3. **In the approval Workflow.** Each purchase order's run carries the plan the company was on when the order was created. Right before sending the order, the run re-reads the company's plan from Neon (never the cache). If the company has dropped below the starting plan, the run cancels the order with a clear reason instead of sending it. A paid subscription that ends while an order waits for approval is the typical case.
 
 ## Where usage is counted
 
@@ -58,7 +50,7 @@ Counts reset on the first of each month, and counts older than three months are 
 
 - **Checkout.** Stripe Checkout runs in test mode only. `stripeApi` refuses any key that does not start with `sk_test_` or `rk_test_`. Card details are typed only on Stripe's own page.
 - **Where an upgrade starts:**
-  - `upgrade_plan` (owners and admins) answers `input_required` with a URL-mode elicitation that opens Checkout. Clients without elicitation get the link in the result instead.
+  - `upgrade_plan` (managers: owners and admins) answers `input_required` with a URL-mode elicitation that opens Checkout. Clients without elicitation get the link in the result instead.
   - The limit message and the `get_my_plan` widget carry an upgrade link, `/billing/checkout?t=...`. The token is sealed with HMAC (the `CONFIRMATION_SECRET`) and names the company, the admin, the plan and a one-hour expiry. Opening it re-checks that the person is still an admin, creates the session on the server and redirects to Stripe.
 - **Each Checkout session** is created on the server for the signed-in company and recorded in `checkout_sessions` against that company before anyone is sent to Stripe.
 - **The plan changes only when Stripe's webhook says so.** At `POST /billing/stripe-webhook`:
@@ -79,5 +71,5 @@ Counts reset on the first of each month, and counts older than three months are 
 | `STRIPE_SECRET_KEY` | secret | Test-mode key, `sk_test_...` |
 | `STRIPE_WEBHOOK_SECRET` | secret | The webhook endpoint's signing secret, `whsec_...` |
 | `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_BUSINESS` | vars | Price IDs printed by `npm run stripe:setup` |
-| `DEFAULT_PLAN` | vars | The plan of a company with no row: `free` (tests use `business`, so earlier steps' tests are not limited) |
-| `SHOW_UPGRADES` | vars | `false` for the ChatGPT listing: limits stay, upgrade links, plan lists and `upgrade_plan` go |
+| `DEFAULT_PLAN` | vars | The plan of a company with no row: `free` (tests use `business`, so only the billing tests are limited) |
+| `SHOW_UPGRADES` | vars | `false` for a deployment where payment must not be offered in the chat: limits stay, upgrade links, plan lists and `upgrade_plan` go |

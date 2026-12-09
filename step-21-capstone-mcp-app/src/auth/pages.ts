@@ -219,7 +219,7 @@ export function loginPage(): Response {
 <div class="card-header">
   <div class="mark">${MARK}</div>
   <h1 id="title">Sign in to Stockroom</h1>
-  <p class="lead" id="lead">Use your Stockroom account to connect your sales data.</p>
+  <p class="lead" id="lead">Use your Stockroom account to connect your stockroom.</p>
 </div>
 <div class="card-content">
   <div class="alert" id="error" role="alert"></div>
@@ -269,7 +269,7 @@ export function loginPage(): Response {
     document.getElementById("title").textContent = creating ? "Create your account" : "Sign in to Stockroom";
     document.getElementById("lead").textContent = creating
       ? "You get your own company, and you are its admin."
-      : "Use your Stockroom account to connect your sales data.";
+      : "Use your Stockroom account to connect your stockroom.";
     document.getElementById("submit-label").textContent = creating ? "Create account" : "Sign in";
     document.getElementById("switch-text").textContent = creating ? "Already have an account?" : "New to Stockroom?";
     document.getElementById("switch").textContent = creating ? "Sign in" : "Create an account";

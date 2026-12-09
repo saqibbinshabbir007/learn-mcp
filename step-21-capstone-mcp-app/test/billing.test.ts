@@ -1,16 +1,16 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { upgradeLink } from "../src/billing/checkout";
-import { callCost, monthsCovered, needsCostConfirmation, usageMonth } from "../src/billing/plans";
+import { CALL_COST } from "../src/billing/meter";
+import { FREE_TOOLS, usageMonth } from "../src/billing/plans";
 import { stripeSignature, verifyStripeSignature } from "../src/billing/webhook";
-import { processImportMessage } from "../src/imports/consumer";
 import { companyUsageFor } from "../src/state/stub";
 import { tenantKey } from "../src/tenant/context";
-import { call, confirmedCall, mcp } from "./mcp-client";
-import { withAdmin } from "./sales-db";
+import { call, mcp } from "./mcp-client";
+import { seedDemoData, withAdmin } from "./inventory-db";
 import { newPerson, setRole, type Person } from "./tenancy/people";
 
-// Step 20: billing that cannot be tricked. Each test that needs a plan sets it
+// Self-serve billing (the step 20 extra) that cannot be tricked. Each test that needs a plan sets it
 // in Neon (as the owner, as Stripe's webhook would leave it) and clears the
 // company's cached plan, so the next call reads it.
 
@@ -73,17 +73,9 @@ async function checkoutSession(person: Person, plan: "team" | "business"): Promi
 const userIdOf = async (email: string) => (await testEnv.DB.prepare(`SELECT "id" FROM "user" WHERE "email" = ?1`).bind(email).first<{ id: string }>())!.id;
 
 describe("plans and costs", () => {
-  it("charges reports by the months they cover and imports by their rows", () => {
-    expect(monthsCovered("2026-01-15", "2026-03-01")).toBe(3);
-    expect(callCost("start_sales_report", {})).toBe(240);
-    expect(callCost("generate_sales_report", { from: "2025-01-01", to: "2025-06-30" })).toBe(120);
-    expect(callCost("bulk_import_orders", { csv: `header\n${"row\n".repeat(25)}` })).toBe(3);
-    expect(callCost("list_orders", {})).toBe(1);
-  });
-  it("asks first only when a call uses at least a fifth of the plan", () => {
-    expect(needsCostConfirmation(240, { monthly_units: 1000 })).toBe(true);
-    expect(needsCostConfirmation(240, { monthly_units: 10000 })).toBe(false);
-    expect(needsCostConfirmation(1, { monthly_units: 1 })).toBe(false);
+  it("charges one unit a call, and nothing for the tools that show or change the plan", () => {
+    expect(CALL_COST).toBe(1);
+    expect([...FREE_TOOLS].sort()).toEqual(["get_my_plan", "list_my_companies", "upgrade_plan", "who_am_i"]);
   });
 });
 
@@ -210,7 +202,7 @@ describe("usage limits", () => {
     // 995 of the free plan's 1,000 units are already used this month.
     const already = await usage(person.orgId).used(usageMonth());
     await usage(person.orgId).consume(usageMonth(), 995 - already, 1000);
-    const replies = await Promise.all(Array.from({ length: 20 }, () => call(person.token, "list_orders", { limit: 1 })));
+    const replies = await Promise.all(Array.from({ length: 20 }, () => call(person.token, "list_stock", {})));
     const passed = replies.filter((r) => !r.result?.isError).length;
     const limited = replies.filter((r) => r.result?.structuredContent?.limit_reached === true);
     expect(passed).toBe(5);
@@ -230,7 +222,7 @@ describe("usage limits", () => {
     // Ghulam was demoted to member in the upgrading tests.
     const person = demoted;
     await usage(person.orgId).consume(usageMonth(), 1000, 1000);
-    const reply = await call(person.token, "list_orders", { limit: 1 });
+    const reply = await call(person.token, "list_stock", {});
     expect(reply.result?.structuredContent).toMatchObject({ limit_reached: true, upgrade_url: null });
     expect(reply.result?.content?.[0]?.text).toContain("An owner or admin of the company can upgrade");
   });
@@ -238,67 +230,31 @@ describe("usage limits", () => {
   it("counts each company's usage on its own", async () => {
     const usedBy = async (p: Person) => (await call(p.token, "get_my_plan")).result?.structuredContent?.used as number;
     const [busyBefore, quietBefore] = [await usedBy(a), await usedBy(b)];
-    for (let i = 0; i < 3; i++) await call(a.token, "list_orders", { limit: 1 });
+    for (let i = 0; i < 3; i++) await call(a.token, "list_stock", {});
     expect(await usedBy(a)).toBe(busyBefore + 3);
     expect(await usedBy(b)).toBe(quietBefore);
   });
-
-  it("asks before a year-long report on the free plan, stating its share of the limit", async () => {
-    // Faiza's company is still on the free plan: the upgrades above never got a webhook.
-    const person = owner;
-    const before = await usage(person.orgId).used(usageMonth());
-    const first = await call(person.token, "start_sales_report", { year: 2025 });
-    expect(first.result?.content?.[0]?.text).toContain("This uses 240 of the 1000 monthly units in the company's Free plan (24 percent).");
-    expect(await usage(person.orgId).used(usageMonth())).toBe(before);
-    const form = await mcp(person.token, "tools/call", { name: "start_sales_report", arguments: { year: 2025 } }, { elicitation: { form: {} } });
-    expect((form.result as Record<string, unknown>).resultType).toBe("input_required");
-
-    const confirmed = await confirmedCall(person.token, "start_sales_report", { year: 2025 }, "USE");
-    expect(confirmed.result?.structuredContent?.run_id).toBeTruthy();
-    expect(await usage(person.orgId).used(usageMonth())).toBe(before + 240);
-  });
 });
 
-describe("a cancellation while work is queued", () => {
-  it("stops a report waiting for approval instead of publishing it on the old plan", { timeout: 60_000 }, async () => {
+describe("a cancellation while a purchase order waits", () => {
+  it("stops an order approved after the subscription ended instead of sending it on the old plan", { timeout: 60_000 }, async () => {
     const person = a;
+    await seedDemoData(person.orgId);
     const subscription = `sub_test_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
     await setPlan(person.orgId, "team", subscription, 100);
-    const runId = (await call(person.token, "start_sales_report", { year: 2025 })).result?.structuredContent?.run_id as string;
-    expect(runId).toBeTruthy();
-    for (let i = 0; i < 80; i++) {
-      const status = (await call(person.token, "get_report_status", { run_id: runId })).result?.structuredContent?.status;
-      if (status === "awaiting_approval") break;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
+    // Created on the team plan: the order's approval run carries that plan.
+    const made = await call(person.token, "create_purchase_order", { supplier: "Mehran", items: [{ sku: "BOX-S", quantity: 10 }] });
+    const po = made.result?.structuredContent?.po_no as string;
+    expect(po, JSON.stringify(made)).toBeTruthy();
     expect(await (await sendWebhook(deleted(subscription, Math.floor(Date.now() / 1000)))).json()).toMatchObject({ outcome: "applied" });
-    await call(person.token, "approve_report", { run_id: runId });
-    let status: Record<string, unknown> | undefined;
+    // The manager approves it after the downgrade: the run checks the plan before sending.
+    await call(person.token, "approve_purchase_order", { po, decision: "approve" });
+    let order: Record<string, unknown> | undefined;
     for (let i = 0; i < 80; i++) {
-      status = (await call(person.token, "get_report_status", { run_id: runId })).result?.structuredContent;
-      if (status?.status === "cancelled") break;
+      order = (await call(person.token, "get_purchase_order", { po })).result?.structuredContent;
+      if (order?.status === "cancelled" || order?.status === "sent") break;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    expect(status).toMatchObject({ status: "cancelled" });
-    const reason = await withAdmin(async (c) => (await c.query("SELECT refused_reason FROM sales_reports WHERE org_id = $1 AND run_id = $2::uuid", [person.orgId, runId])).rows[0].refused_reason);
-    expect(reason).toContain("started on the team plan");
-  });
-
-  it("stops a queued import at its next row once the plan it started on has ended", async () => {
-    const person = b;
-    await setPlan(person.orgId, "free");
-    const userId = await userIdOf(person.email);
-    const importId = await withAdmin(async (c) =>
-      (await c.query("INSERT INTO imports (org_id, started_by, total_rows) VALUES ($1, $2, 1) RETURNING import_id::text AS id", [person.orgId, userId])).rows[0].id as string,
-    );
-    // The message was queued while the company was on the team plan.
-    await processImportMessage(env as never, {
-      envelope: { orgId: person.orgId, userId, requestId: "billing-test" },
-      import_id: importId,
-      rows: [{ row_no: 1, fields: ["2026-11-01", "nobody@example.com", "Basmati Rice 5kg", "1"] }],
-      plan: "team",
-    });
-    const row = await withAdmin(async (c) => (await c.query("SELECT status, refused_reason FROM imports WHERE org_id = $1 AND import_id = $2::uuid", [person.orgId, importId])).rows[0]);
-    expect(row).toMatchObject({ status: "refused", refused_reason: expect.stringContaining("started on the team plan") });
+    expect(order).toMatchObject({ status: "cancelled", stage: expect.stringContaining("started on the team plan") });
   });
 });

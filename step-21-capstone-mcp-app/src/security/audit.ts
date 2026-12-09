@@ -17,7 +17,7 @@ const RECENT_AUDIT_SQL = `
   FROM audit_log WHERE org_id = $1 AND ($2::text IS NULL OR tool = $2) ORDER BY at DESC, id DESC LIMIT $3`;
 export const AUDIT_SQL = { INSERT_AUDIT_SQL, RECENT_AUDIT_SQL };
 
-const REFUSAL = /Only company admins|admins only|did not confirm|did not match|not yours|different request|cannot remove yourself/i;
+const REFUSAL = /Only company admins|Only managers|admins only|did not confirm|did not match|not yours|different request|cannot remove yourself/i;
 
 /** How a call ended, from its result alone. */
 export function outcomeOf(result: unknown): Outcome {
@@ -81,10 +81,10 @@ export function registerAuditTool(server: McpServer, ctx: TenantContext, db: Ten
   server.registerTool(
     "list_audit_log",
     {
-      title: "Show the audit log (admins only)",
+      title: "Show the audit log (managers)",
       description:
         "Lists the most recent tool calls in this company: when, by which user ID, which tool and how it ended (ok, error, refused, rate_limited, input_required). " +
-        "It holds no arguments or results. Only admins may use it.",
+        "It holds no arguments or results. Only managers (company admins) may use it.",
       inputSchema: z.object({
         tool: z.string().regex(/^[a-z_]{1,64}$/).optional().describe("Only calls of this tool."),
         limit: z.number().int().min(1).max(100).optional().describe("At most this many rows (default 25)."),
@@ -95,7 +95,7 @@ export function registerAuditTool(server: McpServer, ctx: TenantContext, db: Ten
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ tool, limit }) => {
-      if (ctx.role !== "admin") return { isError: true, content: [{ type: "text", text: "Only company admins can read the audit log. Ask an admin of your company." }] };
+      if (ctx.role !== "admin") return { isError: true, content: [{ type: "text", text: "Only managers (company admins) can read the audit log. Ask a manager of your company." }] };
       type Entry = { at: string; user_id: string; tool: string; outcome: string; duration_ms: number | null };
       const entries = await db.read(async (q) => (await q.query<Entry>(RECENT_AUDIT_SQL, [ctx.orgId, tool ?? null, limit ?? 25])).rows);
       const lines = entries.map((e) => `${e.at} ${e.tool} ${e.outcome} (${e.user_id === ctx.userId ? "you" : e.user_id})`);

@@ -1,6 +1,6 @@
-// Text that outsiders can write reaches tool results: customer and product
-// names from CSV imports, display names, policy documents, playbook notes and
-// event payloads. The server never acts on that text, but the model reads it,
+// Text that other people write reaches tool results: product and supplier
+// names, supplier terms, purchase-order notes and decision notes, stock
+// movement notes and display names. The server never acts on that text, but the model reads it,
 // so every result of a tool that returns such records is marked (step 16):
 // a closing note in the content, and _meta["stockroom/untrusted-content"].
 // Widgets render it with React, which escapes text; none uses raw HTML.
@@ -14,18 +14,21 @@ export const UNTRUSTED_NOTE =
 
 /** Tools whose results carry record text someone else could have written. */
 export const RECORD_TOOLS = new Set([
-  "list_orders",
-  "get_order",
-  "get_sales_summary",
-  "answer_business_question",
-  "find_products",
-  "search_sales_policy",
-  "get_company_playbook",
+  "list_stock",
+  "get_product",
+  "list_suppliers",
+  "get_supplier",
+  "get_inventory_kpis",
+  "open_reorder_form",
+  "create_purchase_order",
+  "list_purchase_orders",
+  "get_purchase_order",
+  "approve_purchase_order",
+  "receive_purchase_order",
+  "cancel_purchase_order",
+  "submit_po_draft",
+  "view_po_draft",
   "list_company_members",
-  "get_import_status",
-  "get_report_status",
-  "list_recent_events",
-  "view_draft",
 ]);
 
 export function markUntrusted(server: McpServer): void {

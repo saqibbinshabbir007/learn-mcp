@@ -23,7 +23,7 @@ function fail(text: string): CallToolResult {
 
 /** A 403-style answer. The model is told not to retry, because the role, not the input, is the problem. */
 function adminsOnly(action: string): CallToolResult {
-  return fail(`Only company admins can ${action}. You are a member of this company, not an admin, so do not retry; ask one of your company's admins.`);
+  return fail(`Only managers (company admins) can ${action}. You are staff in this company, not a manager, so do not retry; ask one of your company's admins.`);
 }
 
 const INVITATION_DAYS = 7;
@@ -54,14 +54,7 @@ const UpdateSettingsInput = z
       .transform((value) => value.toUpperCase())
       .optional()
       .describe("Three-letter ISO currency code, for example PKR, USD or AED."),
-    fiscal_year_start_month: z.number().int().min(1).max(12).optional().describe("Month the fiscal year starts, 1 (January) to 12. Pakistan uses 7 (July)."),
-    sales_threshold: z.number().min(0).max(1_000_000_000).optional().describe("Order value above which a sale counts as large, in the company's currency."),
-    monthly_sales_threshold: z
-      .number()
-      .positive()
-      .max(100_000_000_000)
-      .optional()
-      .describe("A month's total sales that raises the sales.threshold_reached event, in the company's currency."),
+    reminder_days: z.number().int().min(1).max(14).optional().describe("Days to wait for a delivery before each reminder on a sent purchase order (1 to 14, default 2)."),
   })
   .refine((value) => Object.values(value).some((field) => field !== undefined), "Give at least one setting to change.");
 
@@ -129,7 +122,7 @@ export function registerCompanyTools(server: McpServer, deps: CompanyToolDeps): 
     "get_company_settings",
     {
       title: "Show company settings",
-      description: "Shows the company's settings: currency, the month its fiscal year starts, and the order value that counts as a large sale.",
+      description: "Shows the company's settings: currency, and how many days a sent purchase order waits for delivery before each reminder.",
       inputSchema: z.object({}),
       outputSchema: SettingsOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -138,7 +131,7 @@ export function registerCompanyTools(server: McpServer, deps: CompanyToolDeps): 
       try {
         const { settings } = await getSettings(cache, ctx, db);
         return ok(
-          `Currency ${settings.currency}, fiscal year starts in month ${settings.fiscal_year_start_month}, large sale above ${settings.sales_threshold}, monthly sales threshold ${settings.monthly_sales_threshold}.`,
+          `Currency ${settings.currency}; delivery reminders every ${settings.reminder_days} days.`,
           { settings },
         );
       } catch (error) {
@@ -153,7 +146,7 @@ export function registerCompanyTools(server: McpServer, deps: CompanyToolDeps): 
     {
       title: "Change company settings (admins only)",
       description:
-        "Changes one or more of the company's settings: currency, fiscal year start month, large-sale threshold, monthly sales threshold (for the sales.threshold_reached event). Only admins may use it; " +
+        "Changes the company's currency or the days between delivery reminders on sent purchase orders. Only managers (company admins) may use it; " +
         "for members it returns a permission error, so do not retry. Fields left out keep their current value.",
       inputSchema: UpdateSettingsInput,
       outputSchema: SettingsOutput,
@@ -164,7 +157,7 @@ export function registerCompanyTools(server: McpServer, deps: CompanyToolDeps): 
       try {
         const settings = await updateSettings(cache, ctx, db, change);
         return ok(
-          `Saved. Currency ${settings.currency}, fiscal year starts in month ${settings.fiscal_year_start_month}, large sale above ${settings.sales_threshold}, monthly sales threshold ${settings.monthly_sales_threshold}.`,
+          `Saved. Currency ${settings.currency}; delivery reminders every ${settings.reminder_days} days.`,
           { settings },
         );
       } catch (error) {

@@ -38,7 +38,7 @@ export function registerAccountTools(server: McpServer, db: D1Database, identity
     {
       title: "Show my account",
       description:
-        "Shows who is signed in to this connection: name, email, the company the connection is for, and the role in that company (admin or member). " +
+        "Shows who is signed in to this connection: name, email, the company the connection is for, and the role in that company (admin, a manager, or member, staff). " +
         "Use it when the user asks which account or company they are using.",
       inputSchema: z.object({}),
       outputSchema: WhoAmIOutput,
@@ -62,9 +62,9 @@ export function registerAccountTools(server: McpServer, db: D1Database, identity
   server.registerTool(
     "list_company_members",
     {
-      title: "List company members (admins only)",
+      title: "List company members (managers)",
       description:
-        "Lists the people in the signed-in user's company with their role. Only company admins may use it; " +
+        "Lists the people in the signed-in user's company with their role. Only managers (company admins) may use it; " +
         "for members it returns a permission error, so do not retry it for them.",
       inputSchema: z.object({}),
       outputSchema: ListMembersOutput,
@@ -78,7 +78,7 @@ export function registerAccountTools(server: McpServer, db: D1Database, identity
           content: [
             {
               type: "text",
-              text: "Forbidden (403): only company admins can list members. Ask an admin of your company if you need this list.",
+              text: "Forbidden (403): only managers (company admins) can list members. Ask a manager of your company if you need this list.",
             },
           ],
         };

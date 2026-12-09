@@ -20,11 +20,11 @@ Use one copy of this list per release, in the release's pull request or in `CHAN
 
 When the release changes behaviour that users rely on, roll it out to a share of traffic first, instead of the all-at-once CI deploy:
 
-1. `npx wrangler versions upload --message "v1.4.0"` uploads the new version without serving it.
+1. `npx wrangler versions upload --message "v1.1.0"` uploads the new version without serving it.
 2. `npx wrangler versions deploy <new-id>@10% <current-id>@90%` serves it to 10 percent of requests.
 3. Watch it for 30 minutes (see below). Then go to 50 percent, then 100 percent with `npx wrangler versions deploy <new-id>@100%`.
 
-Durable Objects, queue consumers and the Workflow run on whichever version handles them, so both versions must accept each other's messages and stored state. That is why migrations and message shapes only ever add fields.
+Durable Objects and the purchase-order Workflow run on whichever version handles them, and a run can wait for days, so both versions must accept each other's stored state, Workflow parameters and events. That is why migrations, drafts and event payloads only ever add fields, and Workflow step names never change once released.
 
 ## What to watch after each release
 
@@ -33,10 +33,7 @@ In the Cloudflare dashboard, **Workers & Pages**, then **learn-mcp-step-21**, th
 - **Errors:** the `tool_call` lines with `outcome = error`, grouped by `tool` and `errorType`, against the hour before.
 - **Refusals:** `refused` and `scope_refused`. A jump means a role or scope change hit real users.
 - **Latency:** P95 of `durationMs` by `tool`, and the `db.read` and `db.write` spans in traces.
-- **Background work:**
-  - queue backlog, retries and dead letters for both queues;
-  - Workflow runs that error;
-  - `event_message_failed`.
+- **The approval Workflow:** runs that error, and `po_stopped`, `po_run_not_started` and `po_event_not_delivered` lines.
 - **Metrics by version:** the Worker's metrics split by version during a gradual rollout.
 
 ## Rollback

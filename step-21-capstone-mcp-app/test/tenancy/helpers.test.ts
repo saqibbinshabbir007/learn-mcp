@@ -33,16 +33,12 @@ describe("tenant helpers", () => {
 describe("the tenant router", () => {
   const routerEnv = env as unknown as Parameters<typeof connectionStringFor>[0];
 
-  it("sends a shared company to the shared database and a dedicated one to its own", () => {
-    const shared = connectionStringFor(routerEnv, { tier: "shared", binding: null });
-    const dedicated = connectionStringFor(routerEnv, { tier: "dedicated", binding: "HYPERDRIVE_TENANT_ENTERPRISE" });
-    expect(shared).toBe((env as unknown as Env).HYPERDRIVE.connectionString);
-    expect(dedicated).toBe((env as unknown as Env).HYPERDRIVE_TENANT_ENTERPRISE.connectionString);
-    expect(dedicated).not.toBe(shared);
+  it("sends a shared company to the shared database", () => {
+    expect(connectionStringFor(routerEnv, { tier: "shared", binding: null })).toBe((env as unknown as Env).HYPERDRIVE.connectionString);
   });
 
-  it("fails closed for a dedicated company whose binding is missing or not a tenant binding", () => {
-    expect(() => connectionStringFor(routerEnv, { tier: "dedicated", binding: "HYPERDRIVE_TENANT_NOPE" })).toThrow();
+  it("fails closed for a dedicated company, because this product has no dedicated database binding", () => {
+    expect(() => connectionStringFor(routerEnv, { tier: "dedicated", binding: "HYPERDRIVE_TENANT_ENTERPRISE" })).toThrow();
     expect(() => connectionStringFor(routerEnv, { tier: "dedicated", binding: "HYPERDRIVE" })).toThrow();
     expect(() => connectionStringFor(routerEnv, { tier: "dedicated", binding: "DB" })).toThrow();
     expect(() => connectionStringFor(routerEnv, { tier: "dedicated", binding: null })).toThrow();

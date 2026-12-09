@@ -1,6 +1,6 @@
 {
   "name": "learn-mcp-step-21",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,11 +15,8 @@
     "db:migrate:all": "node --env-file=.env scripts/migrate.ts --all",
     "db:seed": "node --env-file=.env scripts/seed-company.ts",
     "db:app-password": "node --env-file=.env scripts/set-app-password.ts",
-    "tenant:dedicate": "node --env-file=.env scripts/dedicate-tenant.ts",
     "auth:migrate": "wrangler d1 migrations apply learn-mcp-step-21-auth --remote",
     "test:db": "docker run -d --name stockroom-test-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:54329:5432 pgvector/pgvector:pg18",
-    "embed": "node --env-file=.env scripts/embed.ts",
-    "eval:retrieval": "node --env-file=.env scripts/eval-retrieval.ts",
     "build:widgets": "node scripts/build-widgets.ts",
     "predev": "npm run build:widgets",
     "pretest": "npm run build:widgets",

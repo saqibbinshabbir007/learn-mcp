@@ -1,9 +1,9 @@
-// npm run evals: the automated eval for step 17, in two parts.
+// npm run evals: the automated eval for Stockroom Inventory, in two parts.
 //
 // 1. Choice only. Reads the tool definitions the model sees, from the staging
 //    server's tools/list (EVAL_SERVER_URL and EVAL_TOKEN) or, without them,
 //    from evals/tools.json (kept equal to tools/list by a test). Sends each of
-//    the 30 prompts in evals/prompts.json to the Claude API with those tools,
+//    the 25 prompts in evals/prompts.json (a stockroom worker and a manager) to the Claude API with those tools,
 //    and checks which tool and arguments the model chooses. Nothing runs.
 // 2. Connector run (only with EVAL_SERVER_URL and EVAL_TOKEN). Sends the
 //    read-only prompts with the staging server attached through the Claude
@@ -27,7 +27,7 @@ type Block = { type: string; name?: string; input?: Record<string, unknown>; tex
 
 const MODEL = process.env.EVAL_MODEL ?? "claude-sonnet-5-5";
 const SYSTEM =
-  "You are the assistant in Stockroom, a sales back office. The user works for a small distributor in Pakistan. Today is 2026-12-09. Use the tools to answer; choose the single best tool for the request first.";
+  "You are the assistant in Stockroom Inventory. The user works in the stockroom of a small distributor in Pakistan. Today is 2026-12-09. Use the tools to answer; choose the single best tool for the request first.";
 
 function devVar(name: string): string | undefined {
   if (process.env[name]) return process.env[name];
@@ -149,8 +149,7 @@ async function connectorRun(prompts: Prompt[]) {
   };
 }
 
-// EVAL_SET picks the prompt file: evals/prompts.json (the tool set, step 17) or
-// evals/dashboard-prompts.json (the dashboard intents, step 19).
+// EVAL_SET picks another prompt file; the default is evals/prompts.json.
 const set = devVar("EVAL_SET") ?? "evals/prompts.json";
 const setName = set.replace(/^.*\//, "").replace(/\.json$/, "");
 const prompts = (JSON.parse(readFileSync(set, "utf8")) as { prompts: Prompt[] }).prompts;

@@ -37,7 +37,7 @@ for (const [name, html] of Object.entries(WIDGET_HTML)) {
   };
   bridge.oninitialized = async () => {
     const sample = SAMPLE[name as keyof typeof SAMPLE];
-    // A widget without sample data (task-status polls a real run) just shows its loading state.
+    // A widget without sample data just shows its loading state.
     if (!sample) return log(`${name}: no sample data`);
     await bridge.sendToolInput({ arguments: sample.input });
     await bridge.sendToolResult(sampleCall(sample.tool, sample.input));

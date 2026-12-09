@@ -2,7 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Browser, ORIGIN, RESOURCE, connect, registerClient, signUp } from "./auth-flow";
 import { call, mcp, mcpRaw } from "./mcp-client";
-import { seedDemoData } from "./sales-db";
+import { seedDemoData } from "./inventory-db";
 
 async function companiesOf(email: string): Promise<{ userId: string; orgId: string }> {
   const row = await env.DB.prepare(
@@ -79,14 +79,14 @@ describe("signed-in users and their companies", () => {
     });
   });
 
-  it("shows each company only its own sales, chosen by the token and never by the model", async () => {
-    // Alice's company gets the demo data; Bob's company has none.
+  it("shows each company only its own stock, chosen by the token and never by the model", async () => {
+    // Alice's company gets the demo inventory; Bob's company has none.
     await seedDemoData((await companiesOf(aliceEmail)).orgId);
 
-    const alices = await call(aliceToken, "answer_business_question", { question: "best_customers" });
+    const alices = await call(aliceToken, "list_stock", {});
     expect(alices.result?.structuredContent?.rows.length).toBeGreaterThan(0);
 
-    const bobs = await call(bobToken, "answer_business_question", { question: "best_customers" });
+    const bobs = await call(bobToken, "list_stock", {});
     expect(bobs.result?.structuredContent?.rows).toEqual([]);
 
     // Bob cannot point a tool at Alice's company: no tool accepts a company or user.
@@ -95,7 +95,7 @@ describe("signed-in users and their companies", () => {
       const properties = Object.keys((tool as { inputSchema?: { properties?: object } }).inputSchema?.properties ?? {});
       expect(properties.filter((name) => /org|company|tenant|user/i.test(name))).toEqual([]);
     }
-    const sneaky = await call(bobToken, "answer_business_question", { question: "best_customers", org_id: (await companiesOf(aliceEmail)).orgId });
+    const sneaky = await call(bobToken, "list_stock", { org_id: (await companiesOf(aliceEmail)).orgId });
     expect(sneaky.result?.structuredContent?.rows ?? []).toEqual([]);
   });
 
@@ -124,11 +124,11 @@ describe("signed-in users and their companies", () => {
     const emails = (allowed.result?.structuredContent?.members ?? []).map((m: { email: string }) => m.email);
     expect(emails.sort()).toEqual([aliceEmail, bobEmail].sort());
 
-    // Sales data belongs to the company: as a member of Alice's company Bob sees
-    // its sales, while his own company's connection still sees none.
-    const inAlices = await call(bobInAlicesCompany.accessToken, "answer_business_question", { question: "top_products" });
+    // Stock belongs to the company: as a member of Alice's company Bob sees
+    // its stock, while his own company's connection still sees none.
+    const inAlices = await call(bobInAlicesCompany.accessToken, "list_stock", {});
     expect(inAlices.result?.structuredContent?.rows.length).toBeGreaterThan(0);
-    const inOwn = await call(bobToken, "answer_business_question", { question: "top_products" });
+    const inOwn = await call(bobToken, "list_stock", {});
     expect(inOwn.result?.structuredContent?.rows).toEqual([]);
   });
 

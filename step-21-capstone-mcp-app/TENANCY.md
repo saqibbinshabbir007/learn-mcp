@@ -1,90 +1,67 @@
 # Tenancy decision record
 
-Stockroom serves many small distributors and retailers from one MCP server. Each customer company is a tenant. This record compares the ways to keep their data apart, says which one I chose and why, and lists every place the server touches company data.
-
-## The three isolation models
-
-| | Shared schema with row-level security (pool) | Schema per tenant (bridge) | Database or Neon project per tenant (silo) |
-| --- | --- | --- | --- |
-| **How it works** | One set of tables, `org_id` on every row. Forced RLS policies filter every query to `app.tenant_id`. | One Postgres schema per company (`tenant_42.orders`), chosen with `search_path` per request. | Each company gets its own database, here its own Neon project, behind its own Hyperdrive config. |
-| **Isolation** | Logical. It depends on the policies, the connector role having no `BYPASSRLS`, and the company being set per transaction. One bug in that path is shared by everyone, so it needs the step 6 data matrix and query check. | Better: a query cannot name another schema unless the role has rights on it. Still one database and one set of roles. A wrong `search_path` on a pooled connection is the classic leak. | Strongest: a separate server process, storage, roles and passwords. A bug in one company's queries cannot reach another's data at all. |
-| **Cost** | Lowest. One Neon project, one Hyperdrive config, and compute shared by all. A new company is one row. | Low, but catalog size grows with every schema (tables times tenants), and that slows planning and backups. | Highest per company. Neon's scale to zero makes an idle project cheap, but each one is a project to watch, and the free plan limits how many I can have. |
-| **Migrations** | Run once. | Run once per schema, and any one can fail halfway, which leaves tenants on different versions. | Run once per database. `npm run db:migrate:all` applies the same numbered files to each and reports each one, so a failure is visible. |
-| **Noisy neighbours** | One company's heavy report shares CPU and connections with everyone. I handle it with per-company limits (settings, and rate limits in step 11) and the 5 second statement timeout. | Same as the pool: same compute. | None: each project has its own compute and autoscaling limits. |
-| **Backups and restore** | Neon branches and point-in-time restore work on the whole database. Restoring one company means copying its rows out of a restored branch. | Restoring one schema is easier, but still inside one database. | Restore one company's project to any point without touching anyone else. |
-| **Compliance** | Hard to promise "your data is in its own database" or a separate region. Deleting a company is a `DELETE` across tables. | Somewhat better story, same region and server. | Can meet a contract that asks for a separate database, a chosen region, or customer-held keys. Deleting a company is deleting its project. |
-| **Best for** | Most customers: small companies, quick sign-up, low price. | Rarely the best choice on Neon: it costs nearly as much work as silo and isolates less. | Enterprise customers who pay for it, or who must have it for compliance. |
+Stockroom Inventory serves many small distributors and retailers from one MCP server. Each customer company is a tenant. This record says how their data is kept apart, why, and every place the server touches company data.
 
 ## The decision
 
-- **Default tier: shared.** Every company starts on the shared schema with forced row-level security. This is the step 6 design, with the data matrix and query check that prove it.
-- **Enterprise tier: dedicated Neon project.** A company that needs it gets its own Neon project, `learn-mcp-tenant-enterprise`. The same migrations run there, it has its own `stockroom_app` role and password, and its own Hyperdrive config `learn-mcp-step-21-tenant-enterprise` (query caching off) behind the binding `HYPERDRIVE_TENANT_ENTERPRISE`.
-- **I skip schema per tenant.** On Neon it brings most of the silo's operational work (per-tenant migrations) for less isolation, and a mistake with `search_path` on a pooled connection would be a leak that row-level security would not catch.
-- **RLS stays on in a dedicated database too.** A dedicated database still holds the demo company's rows, and it could one day hold a second company of the same customer group. The same `forTenant` path runs on both tiers, so tools behave the same way.
+- **One tier: shared tables with forced row-level security.** Every business table carries `org_id`, every policy uses `USING` and `WITH CHECK` on `current_setting('app.tenant_id', true)`, and the company is set per transaction with `set_config('app.tenant_id', $1, true)` in one helper, `forTenant` in `src/db/client.ts`. The Worker connects as `stockroom_app`, a role without `BYPASSRLS` that owns no table.
+- **No enterprise tier.** Stockroom's customers are small distributors and retailers. None of them has asked for a separate database, a chosen region or customer-held keys, and a dedicated Neon project per customer would add a project, a role, a Hyperdrive config and a migration run per customer. The tenant router from step 7 is kept, so a dedicated tier can be added later without touching a tool. Today it fails closed: a company marked dedicated gets an error, never the shared database.
+- **No schema per tenant.** On Neon it brings most of the work of separate databases (per-tenant migrations) for less isolation, and a wrong `search_path` on a pooled connection would be a leak that row-level security would not catch.
 
-## How a request finds its company and database
+## How a request finds its company
 
 1. `requireMcpAuth` verifies the token: signature, issuer, audience `/mcp`, expiry.
-2. `resolveIdentity` reads the token's `sub` (the user) and `org_id` (the company chosen when the user connected). Then it reads the user's **current** role in that company from D1's `member` table. If the user is no longer a member, the answer is 403 before any tool runs.
-3. `resolvePlacement` finds where the company lives:
-   - It reads `org:<orgId>:placement` from KV.
-   - On a miss, it reads `tenants` in the shared database (under RLS, with the company set). A company with no row is shared.
-   - The answer is cached for five minutes. `npm run tenant:dedicate` clears the entry when it moves a company.
-4. The request gets one `TenantContext`: `{ orgId, userId, role, tier, clientId, requestId }`. Every tool handler receives this one object. No tool reads the company from anywhere else.
-5. The tenant router (`src/tenant/router.ts`) turns that into a database connection:
-   - A shared company goes through `HYPERDRIVE`; a dedicated company through the binding its `tenants` row names.
-   - Only names matching `HYPERDRIVE_TENANT_*` are accepted. A dedicated company whose binding is missing gets an error, never the shared database.
-   - Both paths then run `forTenant`: a transaction, `set_config('app.tenant_id', $1, true)`, the tool's queries, then commit.
-6. Tools call `db.read(...)` or `db.write(...)`. They never know which tier or database they use.
+2. `resolveIdentity` reads the token's `sub` (the user) and `org_id` (the company chosen when the user connected), then reads the user's **current** role in that company from D1's `member` table. A user who is no longer a member gets 403 before any tool runs. Role `admin` (and the owner) is a manager; `member` is staff.
+3. `resolvePlacement` reads `org:<orgId>:placement` from KV, or on a miss the `tenants` table, and caches the answer for five minutes. Every company is shared today.
+4. The request gets one `TenantContext`: `{ orgId, userId, role, tier, clientId, requestId }`. Every tool handler receives this one object. No tool reads the company from anywhere else, and no tool input names a company or a user.
+5. Tools call `db.read(...)` or `db.write(...)` from the tenant router. Each runs `forTenant`: a transaction, the company set, the tool's queries, then commit.
 
 ## Every place the server touches company data
 
 | Place | What it touches | How it gets the company |
 | --- | --- | --- |
-| `describe_schema` | Catalog of the company's database (no rows) | Tenant router, read transaction |
-| `answer_business_question`, `compare_designs`, `list_orders`, `get_order`, `get_sales_summary` | Sales rows in Neon | Tenant router, read transaction, RLS plus `org_id = $1` in every query |
-| `create_order` | Inserts orders and lines in Neon | Tenant router, write transaction, RLS `WITH CHECK` |
-| `get_company_settings`, `update_company_settings` | `company_settings` in Neon, cached in KV | Tenant router; KV key `tenantKey(ctx, "settings")` = `org:<orgId>:settings` |
-| Placement cache | `tenants` in the shared database, cached in KV | KV key `org:<orgId>:placement` |
-| `who_am_i`, `list_company_members`, `list_my_companies`, `invite_member`, `remove_member` | D1 auth tables | `ctx.orgId` and `ctx.userId` only, written through Better Auth's adapter |
-| Resources and prompts | None since step 5. The notes resources and prompts left with KV notes. | Not applicable. New ones must take the company from the `TenantContext`. |
-| Logs | Event name, tool, error code, request ID, and on member removal the company and acting user IDs | Never rows, parameters or error messages, which can quote values |
-| Later steps (queues, Workflows, tasks, events) | Will carry `TenantEnvelope` (`orgId`, `userId`, `requestId`) from `tenantEnvelope(ctx)` | The handler re-checks membership before acting |
-| Durable Objects (step 11) | Will be named `tenantObjectName(ctx)` = `org:<orgId>:user:<userId>` | Built from the verified context, never from tool input |
+| `list_stock`, `get_product`, `list_suppliers`, `get_supplier`, `get_inventory_kpis`, `open_reorder_form` | Products, suppliers, prices, the stock ledger and purchase orders in Neon | Read transaction under RLS, and `org_id = $1` in every query as a second line |
+| `record_stock_movement`, `add_product`, `set_reorder_rule`, `add_supplier`, `set_supplier_price` | Inserts and updates in Neon | Write transaction; RLS `WITH CHECK` refuses a row for another company |
+| `create_purchase_order`, `approve_purchase_order`, `receive_purchase_order`, `cancel_purchase_order`, `get_purchase_order`, `list_purchase_orders` | Purchase orders, lines and receipts in Neon | Write or read transaction; a guessed order number from another company reads exactly like one that does not exist |
+| `PurchaseOrderWorkflow` | The order it was started for | The run carries the tenant envelope (`orgId`, `userId`, `requestId`); its instance ID is the order's `run_id`. Before sending, it re-reads the order with the company set, re-checks in D1 that the approver is still a manager and the creator still a member, and checks the plan the run started on |
+| `add_to_po_draft`, `view_po_draft`, `clear_po_draft`, `submit_po_draft` | The user's draft in the `UserState` Durable Object | Object named `org:<orgId>:user:<userId>` by `tenantObjectName`, from the verified context only |
+| Rate limits | Read and write counters in the same `UserState` object | Same name, so one user's limit never affects another |
+| Plan usage | Units used this month in the `CompanyUsage` Durable Object | Object named from the company alone by `tenantCompanyObjectName` |
+| `get_company_settings`, `update_company_settings` | `company_settings` in Neon, cached in KV | KV key `org:<orgId>:settings`, cleared on update |
+| Plans | `company_plans` in Neon, cached in KV | KV key `org:<orgId>:plan` |
+| Stripe webhook | `checkout_sessions`, `company_plans`, `stripe_events` | The company comes from the session this server recorded, never from metadata in the event |
+| `who_am_i`, `list_company_members`, `list_my_companies`, `invite_member`, `remove_member` | D1 auth tables | `ctx.orgId` and `ctx.userId` only |
+| `list_audit_log` | `audit_log` in Neon | Read transaction under RLS; managers only |
+| Logs and traces | Event name, tool, outcome, IDs, duration | Never arguments, rows or tool results |
 
 ## A company's life
 
-- **Create.** Signing up creates a personal company where the user is admin (step 4). It starts on the shared tier with default settings: PKR, fiscal year from July, large sale above 100,000.
-- **Move to the dedicated tier.** Run `npm run tenant:dedicate -- <company ID> enterprise --seed`. It refuses a company that already has sales data in the shared database, because moving data needs a planned copy and check.
-- **Invite.** An admin calls `invite_member` with an email and role. It writes an invitation through Better Auth's database adapter and returns a link to `/invite?id=…`, which the admin passes on. The invitee signs in or signs up on that page and accepts. Better Auth's organization plugin checks that the signed-in user's email matches the invitation, and that it is pending and not expired.
-- **Work in another company.** A token speaks for one company for its whole life. `list_my_companies` lists them and marks the current one. To switch, the user disconnects and connects again; the company picker from step 4 asks which one. No tool changes the company.
-- **Change roles or remove someone.** `remove_member` (admin only, `destructiveHint: true`) deletes the membership. Because membership and role are read from D1 on every request, a removed member's next call gets 403, and a demoted admin's next admin call is refused. Neither waits for their token to expire.
-- **Close a company.** Delete the organization in Better Auth (its members and invitations cascade in D1). Then delete its rows with the company set: on the shared tier a `DELETE` per table in dependency order, on the dedicated tier the whole Neon project. This step does not offer it as a tool on purpose, because it cannot be undone. Step 16 adds confirmations for destructive actions.
+- **Create.** Signing up creates a personal company where the user is the owner, so a manager. It starts on the shared tier with default settings: PKR, reminders every 2 days.
+- **Invite.** A manager calls `invite_member` with an email and role, and passes the link on. The invitee signs in or signs up and accepts.
+- **Change roles or remove someone.** Membership and role are read from D1 on every request, so a removed member's next call gets 403 and a demoted manager's next manager call is refused. Neither waits for their token to expire. A purchase order already approved by someone who has since been demoted is not sent: the Workflow re-checks right before sending.
+- **Close a company.** Delete the organization in Better Auth, then delete its rows with the company set, table by table. This is not a tool on purpose, because it cannot be undone.
 
-## Limits I accept, written down
+## Limits I accept
 
-- **Invitations are not proof of email ownership.** The server sends no email, so a user's email address is never verified. An invitation is accepted by whoever signs in with the invited address and holds the link. The link has an unguessable ID, lasts seven days and works once. But someone who signs up first with an address they don't own, and also gets the link, could accept it. To close this I would send a verification email (Better Auth's `emailVerification` with an email provider) and set `requireEmailVerificationOnInvitation: true`. Until then, admins should send links only over a channel they trust, and check new members in `list_company_members`.
-- **Placement is cached for up to five minutes.** Moving a company clears its cache entry, so in practice the move applies at once. If the clear fails, a moved company may read the old database for up to five minutes. That old database holds none of its data, so it sees nothing; it does not see another company's data.
-- **Per-company single sign-on (optional in this step) is not built.** Step 4's notes explain how Better Auth's SSO plugin links a provider to an organization. I left it out to keep this step's surface small and fully tested.
+- **Invitations are not proof of email ownership.** The server sends no email. An invitation is accepted by whoever signs in with the invited address and holds the link, which is unguessable, lasts seven days and works once.
+- **Placement and settings are cached for up to five minutes.** An update clears its own key, so in practice a change applies at once.
 
 ## Test results
 
-`npm test` runs 87 tests, all passing, against a local Postgres with **two databases**: the shared one and a stand-in for the enterprise project. Each has its own Hyperdrive binding, and the same migrations run on both. The cross-tenant suite is in `test/tenancy/`:
+The cross-tenant proof runs in CI on every push (`test/tenancy/` and `test/isolation.test.ts`), with two sample companies whose SKUs are the same (`BOX-S`, `TAPE-48` and so on) but whose names in the second company all end in a canary mark:
 
 | Attempt, acting as one company | Result |
 | --- | --- |
-| List orders as Alice (shared) and Dave (dedicated) | Each sees only their own; Dave's all carry the `[dedicated]` mark, Alice's none |
-| Look for Dave's data in the shared database | 0 rows: it exists only in his own database (151 orders) |
-| Dave creates an order | Written to his database, not the shared one |
-| Alice asks for Dave's order `SO-0152` by number | "There is no order SO-0152 in your company", word for word the same as for `SO-9999` |
-| Alice changes settings to USD | Dave still reads PKR; the KV keys are `org:<alice>:settings` and `org:<dave>:settings`, and Dave's change lands in his own database |
-| Pass `org_id` / `orgId` of Dave's company as extra tool arguments | Ignored; Alice's data only. No tool has an org, company, tenant or user input |
-| Run `list_orders` with its `WHERE org_id` removed, on both databases | RLS still returns only the caller's company: 151 rows for Alice, 152 for Dave (with his new order), despite the demo company in both databases |
-| Alice tries to set Dave's company as her active company | Refused by Better Auth (not a member) |
-| Mallory accepts an invitation sent to Erin | Refused |
-| Erin (member) calls `update_company_settings`, `invite_member`, `remove_member`, `list_company_members` | All refused with a 403-style "only company admins" error |
-| Erin promoted, then demoted, in D1 | Admin tool works on the next call, then is refused on the next call, with the same token |
-| Alice removes Dave (not in her company) or herself | Same "not a member" answer as an unknown address; removing herself is refused |
-| Alice removes Erin; Erin calls again with her unexpired token | 403 on the very next call; Erin's own company is untouched |
-| Router given a missing or non-tenant binding (`HYPERDRIVE_TENANT_NOPE`, `HYPERDRIVE`, `DB`) | Throws: fails closed |
-| Tenant helpers given `a:b`, an empty part or `../other` | Refused, so keys can never collide or escape a company |
+| List stock as Alice and as Dave | Each sees only their own 12 products, though the SKUs are the same |
+| Dave records a stock movement and creates an order | Written to his company only; Alice's counts are unchanged |
+| Alice asks for Dave's newest order number | The same words as for `PO-99999`, which does not exist; she cannot approve it either |
+| Alice changes her currency to USD | Dave still reads PKR; the KV keys are `org:<alice>:settings` and `org:<dave>:settings` |
+| Pass `org_id` / `orgId` as extra tool arguments | Ignored. No tool has an org, company, tenant or user input |
+| Every read tool, through MCP | No canary in any output |
+| Every inventory and purchasing query, run as the owner with RLS bypassed | Same answer as through `forTenant`, so each query filters by company itself |
+| A policy whose `WITH CHECK` is `true` (planted) | Caught: the other company's row was written |
+| A query with no company set (planted) | Caught: it cannot see its own rows |
+| Alice tries to set Dave's company as her active company | Refused by Better Auth |
+| Staff call manager tools (`approve_purchase_order`, `add_supplier`, `set_reorder_rule`, settings, members) | Refused with a 403-style error |
+| An approver demoted before the Workflow sends | The order is cancelled with the reason, not sent |
+| The order's creator removed before it is sent | The order is cancelled with the reason, not sent |

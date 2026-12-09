@@ -1,5 +1,0 @@
-{
-  "about": "The lowest scores CI accepts for the retrieval question set. CI runs with the deterministic test embedder (no network), so these are its numbers, not bge-m3's. Raise them when retrieval improves; never lower them to make a change pass.",
-  "test": { "threshold": 0.18, "foundInTopThree": 5, "correctAbstentions": 2 },
-  "bge-m3": { "threshold": 0.55, "foundInTopThree": 10, "correctAbstentions": 2 }
-}

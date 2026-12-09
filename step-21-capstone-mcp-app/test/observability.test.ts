@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { span } from "../src/observability/trace";
 import { call } from "./mcp-client";
-import { seedDemoData } from "./sales-db";
+import { seedDemoData } from "./inventory-db";
 import { newPerson, type Person } from "./tenancy/people";
 
-// Step 17: every tool call writes one structured JSON log line, with IDs,
+// Every tool call writes one structured JSON log line, with IDs,
 // outcome and duration, and never the arguments, the result or a token.
 let amna: Person;
 beforeAll(async () => {
@@ -32,10 +32,10 @@ function captureLogs(): Record<string, unknown>[] {
 describe("structured tool-call logs", () => {
   it("logs one line per call with tool, user, outcome and duration, and nothing from the arguments", async () => {
     const lines = captureLogs();
-    await call(amna.token, "list_orders", { customer: "Karachi Foods", limit: 2 });
-    await call(amna.token, "get_order", { order_no: "SO-999999" });
+    await call(amna.token, "list_stock", { search: "Shipping box" });
+    await call(amna.token, "get_product", { sku: "NOPE-999" });
     const toolLines = lines.filter((l) => l.event === "tool_call");
-    expect(toolLines.map((l) => l.tool)).toEqual(["list_orders", "get_order"]);
+    expect(toolLines.map((l) => l.tool)).toEqual(["list_stock", "get_product"]);
     for (const line of toolLines) {
       expect(Object.keys(line).sort()).toEqual(["clientId", "durationMs", "event", "orgId", "outcome", "requestId", "tool", "userId"].sort());
       expect(line.orgId).toBe(amna.orgId);
@@ -44,7 +44,7 @@ describe("structured tool-call logs", () => {
     expect(toolLines[0]!.outcome).toBe("ok");
     expect(toolLines[1]!.outcome).toBe("error");
     const all = JSON.stringify(lines);
-    expect(all).not.toContain("Karachi Foods");
+    expect(all).not.toContain("Shipping box");
     expect(all).not.toContain(amna.token);
     expect(all).not.toContain(amna.email);
   });

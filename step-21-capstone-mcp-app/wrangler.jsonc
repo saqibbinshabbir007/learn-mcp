@@ -2,7 +2,7 @@
 // - dev: `npm run dev`, local only, with .dev.vars and local bindings
 //   (Hyperdrive through CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_*).
 // - staging: `npm run deploy:staging`, the Worker learn-mcp-step-21-staging,
-//   with its own D1, KV, queues, Workflow, Durable Objects and Neon branch.
+//   with its own D1, KV, Workflow, Durable Objects and Neon branch.
 // - production: `npm run deploy:production`, the top-level config below, the
 //   Worker learn-mcp-step-21 (the graded URL).
 // Wrangler does not inherit bindings, vars or triggers into an environment, so
@@ -13,8 +13,6 @@
   "name": "learn-mcp-step-21",
   "main": "src/index.ts",
   // Set to the day this step was created, in UTC. A local date ahead of UTC is rejected.
-  // Skill files (Markdown) are bundled as text, next to the tools they describe.
-  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
   "compatibility_date": "2026-12-09",
   // Workers Logs (every console.log line, as JSON) and traces, for every request (step 17).
   "observability": {
@@ -30,7 +28,7 @@
     // The public origin. Tokens are issued for, and checked against, this URL plus /mcp.
     // npm run dev overrides it with http://localhost:8787 from .dev.vars.
     "BETTER_AUTH_URL": "https://learn-mcp-step-21.saqibshabbir.workers.dev",
-    // Step 20 billing. A company with no plan row is on DEFAULT_PLAN.
+    // Self-serve billing (the step 20 extra). A company with no plan row is on DEFAULT_PLAN.
     "DEFAULT_PLAN": "free",
     // "false" hides plans, upgrade links and upgrade_plan, for a ChatGPT directory listing (DISTRIBUTION.md).
     "SHOW_UPGRADES": "true",
@@ -50,11 +48,9 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Workers AI, for bge-m3 embeddings of questions and new policy documents.
-  "ai": { "binding": "AI" },
   "kv_namespaces": [
     // Caches only, every key starting with org:<orgId>: (tenantKey): a company's
-    // settings and where its data lives. Never the source of truth.
+    // settings, plan and where its data lives. Never the source of truth.
     { "binding": "CACHE", "id": "6b831ec093f84fd4a0a7fc87e951b955" }
   ],
   "hyperdrive": [
@@ -63,23 +59,16 @@
     // rows another company's identical query returned.
     // Local dev and tests use CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING>.
     {
-      // The shared database: Neon step-11 branch, as stockroom_app (no BYPASSRLS). The account's
-      // limit of 10 Hyperdrive configs is reached, so steps 12 and later reuse step 11's config; its
-      // migrations only add tables and columns, so step 11 keeps working on the same branch.
+      // Stockroom Inventory's own Neon project (stockroom-inventory, main branch), as
+      // stockroom_app (no BYPASSRLS). NOT CREATED YET: the account has the free plan's
+      // 10 Hyperdrive configs. Replace this placeholder once one is free.
       "binding": "HYPERDRIVE",
-      "id": "9c9a810434e0463d80882ac35196ed6f"
-    },
-    {
-      // The enterprise tier's own Neon project (learn-mcp-tenant-enterprise). Step 11 shares step 10's
-      // enterprise branch and Hyperdrive: the account's limit of 10 Hyperdrive configs is reached.
-      // used only for companies whose tenants row names this binding.
-      "binding": "HYPERDRIVE_TENANT_ENTERPRISE",
-      "id": "aa5d7da4124b4d0f8ebb7c455f9233c6"
+      "id": "00000000000000000000000000000021"
     }
   ],
-  // Per-user state (step 11): one UserState object per user in a company, named
-  // org:<orgId>:user:<userId>. SQLite-backed, the storage new classes should use.
-  // Step 20: one CompanyUsage object per company, named org:<orgId>, counting the plan's monthly units.
+  // Per-user state: one UserState object per user in a company, named
+  // org:<orgId>:user:<userId> (purchase-order draft and rate limits).
+  // One CompanyUsage object per company, named org:<orgId>, counting the plan's monthly units.
   "durable_objects": {
     "bindings": [
       { "name": "USER_STATE", "class_name": "UserState" },
@@ -90,57 +79,13 @@
     { "tag": "v1", "new_sqlite_classes": ["UserState"] },
     { "tag": "v2", "new_sqlite_classes": ["CompanyUsage"] }
   ],
-  // Yearly sales reports (step 13): a durable Workflow in the same Worker as /mcp.
-  "workflows": [{ "name": "learn-mcp-step-21-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
-  // Bulk order imports (step 12). The step number in the names keeps later steps,
-  // which copy this config, from consuming this step's messages.
-  "queues": {
-    "producers": [
-      { "binding": "ORDER_IMPORTS", "queue": "learn-mcp-step-21-order-imports" },
-      // Events (step 15): relay and delivery messages from the outbox.
-      { "binding": "EVENTS", "queue": "learn-mcp-step-21-events" }
-    ],
-    "consumers": [
-      {
-        "queue": "learn-mcp-step-21-order-imports",
-        // Up to 5 messages (250 rows) per call, or whatever arrived within 2 seconds.
-        "max_batch_size": 5,
-        "max_batch_timeout": 2,
-        // A message that keeps failing (the database is down) is tried 4 times in all,
-        // then moved to the dead-letter queue instead of being lost.
-        "max_retries": 3,
-        "dead_letter_queue": "learn-mcp-step-21-order-imports-dlq"
-      },
-      {
-        // Marks the rows of dead messages failed, so their import still finishes.
-        "queue": "learn-mcp-step-21-order-imports-dlq",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5,
-        "max_retries": 5
-      },
-      {
-        // Relays and webhook deliveries. A slow webhook delays only its own message.
-        "queue": "learn-mcp-step-21-events",
-        "max_batch_size": 10,
-        "max_batch_timeout": 2,
-        // A webhook that keeps failing is tried 6 times over about ten minutes, then dead-lettered.
-        "max_retries": 5,
-        "dead_letter_queue": "learn-mcp-step-21-events-dlq"
-      },
-      {
-        "queue": "learn-mcp-step-21-events-dlq",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5
-      }
-    ]
-  },
-  // Relays every company's unpublished events, in case an after-commit kick was lost (step 15).
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Purchase-order approval: wait for a manager, send, wait for the delivery with reminders.
+  "workflows": [{ "name": "learn-mcp-step-21-purchase-order", "binding": "PO_APPROVAL", "class_name": "PurchaseOrderWorkflow" }],
   // Secrets (`wrangler secret put`, and .dev.vars locally):
   // - BETTER_AUTH_SECRET signs sessions and tokens.
-  // - CONFIRMATION_SECRET seals destructive-tool confirmations (step 16) and upgrade links (step 20); at least 32 bytes.
-  // - STRIPE_SECRET_KEY (sk_test_ only; anything else is refused) and STRIPE_WEBHOOK_SECRET (whsec_) (step 20).
-  // The Worker holds no database connection string; Hyperdrive holds them.,
+  // - CONFIRMATION_SECRET seals destructive-tool confirmations and upgrade links; at least 32 bytes.
+  // - STRIPE_SECRET_KEY (sk_test_ only; anything else is refused) and STRIPE_WEBHOOK_SECRET (whsec_).
+  // The Worker holds no database connection string; Hyperdrive holds it.
   "env": {
     "staging": {
       "name": "learn-mcp-step-21-staging",
@@ -160,13 +105,10 @@
           "migrations_dir": "migrations"
         }
       ],
-      "ai": { "binding": "AI" },
       "kv_namespaces": [{ "binding": "CACHE", "id": "bd271457f8a04c1dbd11d3b7f25474b2" }],
       "hyperdrive": [
-        // Staging's own Neon branch (step-21-staging), never production's. The account's
-        // 10 Hyperdrive configs are used, so this placeholder is replaced once one is free.
-        { "binding": "HYPERDRIVE", "id": "00000000000000000000000000001021" },
-        { "binding": "HYPERDRIVE_TENANT_ENTERPRISE", "id": "00000000000000000000000000002021" }
+        // Staging's own Neon branch (staging), never production's. A placeholder for the same Hyperdrive limit.
+        { "binding": "HYPERDRIVE", "id": "00000000000000000000000000001021" }
       ],
       "durable_objects": {
         "bindings": [
@@ -174,20 +116,7 @@
           { "name": "COMPANY_USAGE", "class_name": "CompanyUsage" }
         ]
       },
-      "workflows": [{ "name": "learn-mcp-step-21-staging-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
-      "queues": {
-        "producers": [
-          { "binding": "ORDER_IMPORTS", "queue": "learn-mcp-step-21-staging-order-imports" },
-          { "binding": "EVENTS", "queue": "learn-mcp-step-21-staging-events" }
-        ],
-        "consumers": [
-          { "queue": "learn-mcp-step-21-staging-order-imports", "max_batch_size": 5, "max_batch_timeout": 2, "max_retries": 3, "dead_letter_queue": "learn-mcp-step-21-staging-order-imports-dlq" },
-          { "queue": "learn-mcp-step-21-staging-order-imports-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 5 },
-          { "queue": "learn-mcp-step-21-staging-events", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 5, "dead_letter_queue": "learn-mcp-step-21-staging-events-dlq" },
-          { "queue": "learn-mcp-step-21-staging-events-dlq", "max_batch_size": 10, "max_batch_timeout": 5 }
-        ]
-      },
-      "triggers": { "crons": ["*/5 * * * *"] }
+      "workflows": [{ "name": "learn-mcp-step-21-staging-purchase-order", "binding": "PO_APPROVAL", "class_name": "PurchaseOrderWorkflow" }]
     }
   }
 }

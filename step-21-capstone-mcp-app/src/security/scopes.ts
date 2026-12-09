@@ -16,25 +16,27 @@ export const SUPPORTED_SCOPES = ["openid", "profile", "email", "offline_access",
  * added without deciding its scope here.
  */
 export const WRITE_TOOLS = new Set([
-  "add_policy_document",
-  "add_to_draft",
-  "approve_report",
-  "bulk_import_orders",
-  "clear_draft",
-  "create_order",
-  "generate_sales_report",
+  "add_product",
+  "add_supplier",
+  "add_to_po_draft",
+  "approve_purchase_order",
+  "cancel_purchase_order",
+  "clear_po_draft",
+  "create_purchase_order",
   "invite_member",
+  "receive_purchase_order",
+  "record_stock_movement",
   "remove_member",
-  "start_sales_report",
-  "submit_draft",
-  "update_company_playbook",
+  "set_reorder_rule",
+  "set_supplier_price",
+  "submit_po_draft",
   "update_company_settings",
-  // Step 20: starts a paid checkout for the company.
+  // Starts a paid checkout for the company.
   "upgrade_plan",
 ]);
 
-/** Extension methods that change something: answering or cancelling a task, and webhook subscriptions. */
-export const WRITE_METHODS = new Set(["tasks/update", "tasks/cancel", "events/subscribe", "events/unsubscribe"]);
+/** No extension method changes anything in this product (Tasks and Events were not chosen). */
+export const WRITE_METHODS = new Set<string>([]);
 
 const needsWrite = requireScopes(WRITE_SCOPE);
 

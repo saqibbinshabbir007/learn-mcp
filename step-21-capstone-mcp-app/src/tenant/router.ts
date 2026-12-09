@@ -1,4 +1,4 @@
-import { forTenant, lookupBillingOwner, type Queryable } from "../sales/db";
+import { forTenant, lookupBillingOwner, type Queryable } from "../db/client";
 import { span } from "../observability/trace";
 import { tenantKey, type TenantContext, type Tier } from "./context";
 

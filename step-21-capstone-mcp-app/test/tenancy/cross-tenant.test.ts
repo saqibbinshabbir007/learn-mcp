@@ -1,19 +1,16 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { forTenant } from "../../src/sales/db";
-import { LIST_ORDERS_SQL } from "../../src/sales/orders";
 import { tenantKey } from "../../src/tenant/context";
 import { connect } from "../auth-flow";
 import { call, confirmedCall, mcp, mcpRaw } from "../mcp-client";
-import { dedicateCompany, seedDemoData, withAdmin, withEnterpriseOwner } from "../sales-db";
+import { CANARY, seedDemoData, seedOtherCompany, withAdmin } from "../inventory-db";
 import { newPerson, setRole, type Person } from "./people";
 
-// The cross-tenant suite. Two companies:
-//   A, Alice's, on the shared tier (shared database, row-level security);
-//   D, Dave's, on the dedicated tier (its own database, reached through its own Hyperdrive binding).
+// The cross-tenant suite. Two sample companies, both on the shared database
+// with row-level security (the enterprise tier was not chosen for this product):
+//   A, Alice's Karachi stockroom;
+//   L, Dave's Lahore stockroom, whose product and supplier names all end in CANARY.
 // Each test acts as one company and tries to reach the other. Every attempt must fail.
-
-const DEDICATED_MARK = "[dedicated]";
 
 let alice: Person;
 let dave: Person;
@@ -25,92 +22,72 @@ beforeAll(async () => {
   alice = await newPerson("Alice Ahmed");
   dave = await newPerson("Dave Durrani");
   await seedDemoData(alice.orgId);
-  await dedicateCompany(dave.orgId);
-  // Mark the dedicated company's data, so any of it showing up elsewhere is obvious.
-  await withEnterpriseOwner(async (client) => {
-    await client.query(`UPDATE customers SET name = name || ' ${DEDICATED_MARK}' WHERE org_id = $1`, [dave.orgId]);
-    await client.query(`UPDATE products SET name = name || ' ${DEDICATED_MARK}' WHERE org_id = $1`, [dave.orgId]);
-  });
+  await seedOtherCompany(dave.orgId);
 });
 
-describe("two companies on two tiers", () => {
-  it("routes each company to its own database, and neither sees the other", async () => {
-    const alices = await call(alice.token, "list_orders", { limit: 25 });
-    const daves = await call(dave.token, "list_orders", { limit: 25 });
-    expect(json(alices)).not.toContain(DEDICATED_MARK);
-    const daveOrders = daves.result?.structuredContent?.orders as { customer: string }[];
-    expect(daveOrders.length).toBe(25);
-    expect(daveOrders.every((order) => order.customer.endsWith(DEDICATED_MARK))).toBe(true);
+describe("two companies", () => {
+  it("shows each company only its own stock, though both use the same SKUs", async () => {
+    const alices = await call(alice.token, "list_stock", {});
+    const daves = await call(dave.token, "list_stock", {});
+    expect(json(alices)).not.toContain(CANARY);
+    const daveRows = daves.result?.structuredContent?.rows as { name: string }[];
+    expect(daveRows.length).toBe(12);
+    expect(daveRows.every((row) => row.name.endsWith(CANARY))).toBe(true);
   });
 
-  it("keeps the dedicated company's data out of the shared database entirely", async () => {
-    const shared = await withAdmin(async (client) => (await client.query("SELECT count(*)::int AS n FROM orders WHERE org_id = $1", [dave.orgId])).rows[0].n);
-    const own = await withEnterpriseOwner(async (client) => (await client.query("SELECT count(*)::int AS n FROM orders WHERE org_id = $1", [dave.orgId])).rows[0].n);
-    expect(shared).toBe(0);
-    expect(own).toBe(151);
-  });
-
-  it("writes a dedicated company's new order to its own database", async () => {
-    const reply = await call(dave.token, "create_order", {
-      customer_email: await withEnterpriseOwner(async (client) =>
-        (await client.query("SELECT email FROM customers WHERE org_id = $1 ORDER BY name LIMIT 1", [dave.orgId])).rows[0].email,
-      ),
-      items: [{ product: `Sugar 5kg ${DEDICATED_MARK}`, quantity: 3 }],
-    });
-    expect(reply.result?.isError, text(reply)).toBeFalsy();
-    const orderNo = reply.result?.structuredContent?.order_no as string;
-    const where = async (run: typeof withAdmin) =>
-      run(async (client) => (await client.query("SELECT count(*)::int AS n FROM orders WHERE org_id = $1 AND order_no = $2", [dave.orgId, orderNo])).rows[0].n);
-    expect(await where(withEnterpriseOwner)).toBe(1);
-    expect(await where(withAdmin)).toBe(0);
+  it("writes a stock movement and a purchase order to the caller's company only", async () => {
+    await call(dave.token, "record_stock_movement", { sku: "GLOVE-L", kind: "issue", quantity: 2, note: "Dave's issue" });
+    const made = await call(dave.token, "create_purchase_order", { supplier: "Indus", items: [{ sku: "GLOVE-L", quantity: 10 }] });
+    expect(made.result?.isError, text(made)).toBeFalsy();
+    const where = async (org: string) =>
+      withAdmin(async (c) => (await c.query("SELECT (SELECT count(*) FROM stock_movements WHERE org_id = $1 AND note = 'Dave''s issue')::int AS m, (SELECT count(*) FROM purchase_orders WHERE org_id = $1 AND status = 'pending_approval')::int AS p", [org])).rows[0]);
+    expect(await where(dave.orgId)).toEqual({ m: 1, p: 1 });
+    expect(await where(alice.orgId)).toEqual({ m: 0, p: 0 });
   });
 
   it("caches where each company lives under that company's own KV key", async () => {
     const cache = (env as unknown as Env).CACHE;
-    expect(await cache.get(tenantKey({ orgId: dave.orgId }, "placement"), "json")).toEqual({ tier: "dedicated", binding: "HYPERDRIVE_TENANT_ENTERPRISE" });
+    expect(await cache.get(tenantKey({ orgId: dave.orgId }, "placement"), "json")).toEqual({ tier: "shared", binding: null });
     expect(await cache.get(tenantKey({ orgId: alice.orgId }, "placement"), "json")).toEqual({ tier: "shared", binding: null });
   });
 });
 
 describe("guessed IDs, keys and arguments", () => {
-  it("answers a guessed order number from another company exactly like one that does not exist", async () => {
-    const created = await call(dave.token, "list_orders", { limit: 1 });
-    const daveNewest = (created.result?.structuredContent?.orders as { order_no: string }[])[0]!.order_no;
-    expect(daveNewest).toBe("SO-0152"); // exists only in Dave's company
-    const guessed = await call(alice.token, "get_order", { order_no: daveNewest });
-    const missing = await call(alice.token, "get_order", { order_no: "SO-9999" });
+  it("answers a guessed purchase order number from another company exactly like one that does not exist", async () => {
+    const daves = await call(dave.token, "list_purchase_orders", { status: "pending_approval" });
+    const daveNewest = (daves.result?.structuredContent?.orders as { po_no: string }[])[0]!.po_no;
+    const guessed = await call(alice.token, "get_purchase_order", { po: daveNewest });
+    const missing = await call(alice.token, "get_purchase_order", { po: "PO-99999" });
     expect(guessed.result?.isError).toBe(true);
-    expect(text(guessed).replace(daveNewest, "#")).toBe(text(missing).replace("SO-9999", "#"));
-    expect(json(guessed)).not.toContain(DEDICATED_MARK);
-    // Dave sees his own order.
-    expect(text(await call(dave.token, "get_order", { order_no: daveNewest }))).toContain(DEDICATED_MARK);
+    expect(text(guessed).replace(daveNewest, "#")).toBe(text(missing).replace("PO-99999", "#"));
+    expect(json(guessed)).not.toContain(CANARY);
+    // Alice cannot approve it either, and Dave sees his own order.
+    expect((await call(alice.token, "approve_purchase_order", { po: daveNewest, decision: "approve" })).result?.isError).toBe(true);
+    expect(text(await call(dave.token, "get_purchase_order", { po: daveNewest }))).toContain(CANARY);
   });
 
   it("keeps each company's settings under its own KV key, so one company's change never shows in another", async () => {
-    const saved = await call(alice.token, "update_company_settings", { currency: "usd", sales_threshold: 250000 });
-    expect(saved.result?.structuredContent?.settings).toEqual({ currency: "USD", fiscal_year_start_month: 7, sales_threshold: 250000, monthly_sales_threshold: 1000000 });
+    const saved = await call(alice.token, "update_company_settings", { currency: "usd", reminder_days: 3 });
+    expect(saved.result?.structuredContent?.settings).toEqual({ currency: "USD", reminder_days: 3 });
 
     const alices = await call(alice.token, "get_company_settings");
     const daves = await call(dave.token, "get_company_settings");
     expect(alices.result?.structuredContent?.settings).toMatchObject({ currency: "USD" });
-    expect(daves.result?.structuredContent?.settings).toEqual({ currency: "PKR", fiscal_year_start_month: 7, sales_threshold: 100000, monthly_sales_threshold: 1000000 });
+    expect(daves.result?.structuredContent?.settings).toEqual({ currency: "PKR", reminder_days: 2 });
 
     const cache = (env as unknown as Env).CACHE;
     const keys = (await cache.list({ prefix: "org:" })).keys.map((key) => key.name);
     expect(keys).toContain(`org:${alice.orgId}:settings`);
     expect(keys).toContain(`org:${dave.orgId}:settings`);
     expect(await cache.get(`org:${dave.orgId}:settings`, "json")).toMatchObject({ currency: "PKR" });
+    // And every screen of Alice's now shows her currency.
+    expect((await call(alice.token, "list_stock", {})).result?.structuredContent?.currency).toBe("USD");
   });
 
   it("clears the settings cache on update, so the next read shows the change", async () => {
     await call(dave.token, "get_company_settings"); // fills the cache
-    await call(dave.token, "update_company_settings", { fiscal_year_start_month: 1 });
-    expect((await call(dave.token, "get_company_settings")).result?.structuredContent?.settings).toMatchObject({ fiscal_year_start_month: 1 });
-    // And it was saved in Dave's own database, not the shared one.
-    const own = await withEnterpriseOwner(async (client) => (await client.query("SELECT fiscal_year_start_month FROM company_settings WHERE org_id = $1", [dave.orgId])).rows);
-    const shared = await withAdmin(async (client) => (await client.query("SELECT 1 FROM company_settings WHERE org_id = $1", [dave.orgId])).rows);
-    expect(own).toEqual([{ fiscal_year_start_month: 1 }]);
-    expect(shared).toEqual([]);
+    await call(dave.token, "update_company_settings", { reminder_days: 5 });
+    expect((await call(dave.token, "get_company_settings")).result?.structuredContent?.settings).toMatchObject({ reminder_days: 5 });
   });
 
   it("offers no tool input for a company or user, and ignores one smuggled in as an extra argument", async () => {
@@ -119,24 +96,8 @@ describe("guessed IDs, keys and arguments", () => {
       const fields = Object.keys((tool as unknown as { inputSchema: { properties?: object } }).inputSchema.properties ?? {});
       expect(fields.filter((field) => /org|company|tenant|user/i.test(field)), tool.name).toEqual([]);
     }
-    const smuggled = await mcp(alice.token, "tools/call", { name: "list_orders", arguments: { limit: 5, org_id: dave.orgId, orgId: dave.orgId } });
-    expect(JSON.stringify(smuggled)).not.toContain(DEDICATED_MARK);
-  });
-
-  it("still blocks a query with its WHERE clause removed, on the shared and the dedicated database", async () => {
-    const buggy = LIST_ORDERS_SQL.replace("WHERE o.org_id = $1", "WHERE $1::text IS NOT NULL");
-    expect(buggy).not.toBe(LIST_ORDERS_SQL);
-    const params = (orgId: string) => [orgId, null, null, null, null, null, null, 10_000];
-    const run = (connectionString: string, orgId: string) =>
-      forTenant({ connectionString, orgId }, async (db) => (await db.query<{ customer: string }>(buggy, params(orgId))).rows);
-
-    // Alice's shared database also holds the demo company and others; Dave's holds the demo company too.
-    const shared = await run((env as unknown as Env).HYPERDRIVE.connectionString, alice.orgId);
-    const dedicated = await run((env as unknown as Env).HYPERDRIVE_TENANT_ENTERPRISE.connectionString, dave.orgId);
-    expect(shared.length).toBe(151);
-    expect(JSON.stringify(shared)).not.toContain(DEDICATED_MARK);
-    expect(dedicated.length).toBe(152);
-    expect(dedicated.every((row) => row.customer.endsWith(DEDICATED_MARK))).toBe(true);
+    const smuggled = await mcp(alice.token, "tools/call", { name: "list_stock", arguments: { org_id: dave.orgId, orgId: dave.orgId } });
+    expect(JSON.stringify(smuggled)).not.toContain(CANARY);
   });
 
   it("will not let a user pick a company they do not belong to when connecting", async () => {
@@ -144,7 +105,7 @@ describe("guessed IDs, keys and arguments", () => {
     expect(refused.status).toBeGreaterThanOrEqual(400);
     // Her connection still speaks for her own company only.
     expect(text(await call(alice.token, "who_am_i"))).toContain("admin of");
-    expect(json(await call(alice.token, "list_orders", { limit: 1 }))).not.toContain(DEDICATED_MARK);
+    expect(json(await call(alice.token, "list_stock", {}))).not.toContain(CANARY);
   });
 });
 
@@ -190,17 +151,21 @@ describe("a company's people: invite, roles, removal", () => {
     expect(text(await call(erin.token, "who_am_i"))).toContain("admin of");
   });
 
-  it("lets a member read the company's data but refuses admin tools with a 403-style error", async () => {
-    expect((await call(erinInAlices, "list_orders", { limit: 3 })).result?.structuredContent?.orders).toHaveLength(3);
+  it("lets staff read stock and record movements, but refuses manager tools with a 403-style error", async () => {
+    expect((await call(erinInAlices, "list_stock", {})).result?.structuredContent?.rows).toHaveLength(12);
+    expect((await call(erinInAlices, "record_stock_movement", { sku: "BOX-L", kind: "issue", quantity: 1 })).result?.isError).toBeFalsy();
     for (const [tool, args] of [
       ["update_company_settings", { currency: "EUR" }],
       ["invite_member", { email: "someone@example.com" }],
       ["remove_member", { email: alice.email }],
       ["list_company_members", {}],
+      ["add_supplier", { name: "Staff Supplies" }],
+      ["set_reorder_rule", { sku: "TAPE-48", reorder_point: 1 }],
+      ["approve_purchase_order", { po: "PO-1", decision: "approve" }],
     ] as const) {
       const reply = await call(erinInAlices, tool, args);
       expect(reply.result?.isError, tool).toBe(true);
-      expect(text(reply), tool).toMatch(/admins/);
+      expect(text(reply), tool).toMatch(/managers|admins/);
     }
     expect((await call(alice.token, "get_company_settings")).result?.structuredContent?.settings).toMatchObject({ currency: "USD" });
   });
@@ -224,7 +189,7 @@ describe("a company's people: invite, roles, removal", () => {
   it("cuts a removed member off on their next call, even with a token that has not expired", async () => {
     const removed = await confirmedCall(alice.token, "remove_member", { email: erin.email }, erin.email);
     expect(removed.result?.isError, text(removed)).toBeFalsy();
-    const after = await mcpRaw(erinInAlices, "tools/call", { name: "list_orders", arguments: {} });
+    const after = await mcpRaw(erinInAlices, "tools/call", { name: "list_stock", arguments: {} });
     expect(after.status).toBe(403);
     // Her own company is untouched.
     expect((await call(erin.token, "who_am_i")).result?.isError).toBeFalsy();

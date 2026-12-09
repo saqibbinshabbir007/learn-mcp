@@ -2,17 +2,18 @@ import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { RequestStateCodec } from "@modelcontextprotocol/server";
 import { ConfirmFields, confirmDestructive, type ConfirmState } from "../security/confirm";
-import { InputProblem, placeOrder } from "../sales/place-order";
-import type { TenantContext } from "../tenant/context";
-import type { TenantDb } from "../tenant/router";
+import { InputProblem } from "../inventory/inventory";
+import { createPurchaseOrder, type PurchaseOrder } from "../purchasing/orders";
+import { widgetMeta } from "../ui/widgets";
+import { PoOutput, poView, type PurchasingDeps } from "../purchasing/tools";
 import type { Draft, UserState } from "./user-state";
 import { MAX_DRAFT_LINES } from "./user-state";
 
 const DraftSchema = z.object({
   id: z.string(),
-  customer_email: z.string().nullable(),
-  order_date: z.string().nullable(),
-  items: z.array(z.object({ product: z.string(), quantity: z.number() })),
+  supplier: z.string().nullable(),
+  note: z.string().nullable(),
+  items: z.array(z.object({ sku: z.string(), quantity: z.number() })),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -24,38 +25,23 @@ const ClearOutput = z.object({
   confirmation_token: z.string().optional(),
 });
 
-const IsoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
-  .refine((value) => !Number.isNaN(Date.parse(value)), "Not a real date");
-
 const AddToDraftInput = z.object({
   items: z
     .array(
       z.object({
-        product: z.string().trim().min(1).max(200).describe("The product's exact catalog name."),
-        quantity: z.number().int().min(1).max(10_000).describe("How many to add. Added to any quantity already in the draft."),
+        sku: z.string().trim().min(2).max(32).regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, "A SKU is letters, digits and dashes").describe("Product SKU, for example BOX-S."),
+        quantity: z.number().int().min(1).max(100_000).describe("How many to add. Added to any quantity already in the draft."),
       }),
     )
     .max(MAX_DRAFT_LINES)
-    .describe("Products to add. May be empty when only the customer or date changes."),
-  customer_email: z.string().trim().email().max(254).optional().describe("The customer's email. Sets or changes the draft's customer."),
-  order_date: IsoDate.optional().describe("The order date, YYYY-MM-DD. Leave out for the day it is submitted."),
-});
-
-const SubmitOutput = z.object({
-  order_id: z.string(),
-  order_no: z.string(),
-  order_date: z.string(),
-  customer: z.string(),
-  items: z.array(z.object({ product: z.string(), quantity: z.number(), unit_price: z.number(), line_total: z.number() })),
-  total: z.number(),
-  already_placed: z.boolean().optional(),
+    .describe("Products to add. May be empty when only the supplier or note changes."),
+  supplier: z.string().trim().min(1).max(120).optional().describe("The supplier to order from. Sets or changes the draft's supplier."),
+  note: z.string().trim().max(1000).optional().describe("A note for the supplier."),
 });
 
 function describe(draft: Draft): string {
-  const lines = draft.items.map((line) => `${line.quantity} x ${line.product}`).join(", ") || "no products yet";
-  return `Draft for ${draft.customer_email ?? "no customer yet"}${draft.order_date ? ` dated ${draft.order_date}` : ""}: ${lines}.`;
+  const lines = draft.items.map((line) => `${line.quantity} x ${line.sku}`).join(", ") || "no products yet";
+  return `Purchase-order draft for ${draft.supplier ?? "no supplier yet"}: ${lines}.`;
 }
 
 function fail(text: string): CallToolResult {
@@ -69,45 +55,47 @@ function failure(tool: string, error: unknown, requestId: string): CallToolResul
 }
 
 /**
- * Draft orders, built over several messages and kept in the user's own
- * UserState object. The object is chosen by the caller (stub), never by input.
+ * Purchase-order drafts, built over several messages ("add 20 boxes... and
+ * tape... from Mehran") and kept in the user's own UserState object. The
+ * object is chosen from the verified company and user (stub), never by input.
  */
 export function registerDraftTools(
   server: McpServer,
-  ctx: TenantContext,
-  db: TenantDb,
+  deps: Pick<PurchasingDeps, "ctx" | "db" | "d1" | "currency">,
   state: () => DurableObjectStub<UserState>,
   confirm: RequestStateCodec<ConfirmState>,
+  startRun: (po: PurchaseOrder) => Promise<void>,
 ): void {
+  const { ctx, db } = deps;
+
   server.registerTool(
-    "add_to_draft",
+    "add_to_po_draft",
     {
-      title: "Add to the draft order",
+      title: "Add to the purchase-order draft",
       description:
-        "Adds products to the user's draft order, and sets its customer or date. Use it when the user builds an order over several messages; " +
-        "each call adds to what is already there (quantities add up). Nothing is ordered until submit_draft. " +
-        "The draft is the user's own, kept for a day after the last change.",
+        "Adds products to the user's purchase-order draft, and sets its supplier or note. Use it when the user builds an order over several messages; " +
+        "each call adds to what is there (quantities add up). Nothing is ordered until submit_po_draft. The draft is the user's own, kept for a day after the last change.",
       inputSchema: AddToDraftInput,
       outputSchema: DraftOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ items, customer_email, order_date }) => {
-      if (items.length === 0 && !customer_email && !order_date) return fail("Nothing to add: give at least one product, a customer email or a date.");
+    async ({ items, supplier, note }) => {
+      if (items.length === 0 && !supplier && !note) return fail("Nothing to add: give at least one product, a supplier or a note.");
       try {
-        const result = await state().addToDraft({ items, customer_email, order_date });
+        const result = await state().addToDraft({ items, supplier, note });
         if ("problem" in result) return fail(result.problem);
-        return { content: [{ type: "text", text: `${describe(result.draft)} Call submit_draft when the user confirms it.` }], structuredContent: { draft: result.draft } };
+        return { content: [{ type: "text", text: `${describe(result.draft)} Call submit_po_draft when the user confirms it.` }], structuredContent: { draft: result.draft } };
       } catch (error) {
-        return failure("add_to_draft", error, ctx.requestId);
+        return failure("add_to_po_draft", error, ctx.requestId);
       }
     },
   );
 
   server.registerTool(
-    "view_draft",
+    "view_po_draft",
     {
-      title: "Show the draft order",
-      description: "Shows the user's draft order: customer, date and products. Products are checked against the catalog only at submit_draft.",
+      title: "Show the purchase-order draft",
+      description: "Shows the user's purchase-order draft: supplier, note and products. Products and prices are checked only at submit_po_draft.",
       inputSchema: z.object({}),
       outputSchema: DraftOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -115,19 +103,19 @@ export function registerDraftTools(
     async () => {
       try {
         const draft = await state().viewDraft();
-        return { content: [{ type: "text", text: draft ? describe(draft) : "There is no draft order. Start one with add_to_draft." }], structuredContent: { draft } };
+        return { content: [{ type: "text", text: draft ? describe(draft) : "There is no purchase-order draft. Start one with add_to_po_draft." }], structuredContent: { draft } };
       } catch (error) {
-        return failure("view_draft", error, ctx.requestId);
+        return failure("view_po_draft", error, ctx.requestId);
       }
     },
   );
 
   server.registerTool(
-    "clear_draft",
+    "clear_po_draft",
     {
-      title: "Clear the draft order",
+      title: "Clear the purchase-order draft",
       description:
-        "Throws away the user's draft order. Orders already submitted are not touched. If the draft has products, it asks the user to confirm by typing CLEAR " +
+        "Throws away the user's purchase-order draft. Orders already created are not touched. If the draft has products, it asks the user to confirm by typing CLEAR " +
         "(a form where the client supports one, otherwise a confirmation_token to send back with confirm_text).",
       inputSchema: z.object(ConfirmFields),
       outputSchema: ClearOutput,
@@ -137,58 +125,58 @@ export function registerDraftTools(
       try {
         const current = await state().viewDraft();
         if (current && current.items.length > 0) {
-          const lines = current.items.map((l) => `${l.quantity} x ${l.product}`).join(", ");
+          const lines = current.items.map((l) => `${l.quantity} x ${l.sku}`).join(", ");
           const confirmation = await confirmDestructive(confirm, serverCtx, {
-            tool: "clear_draft",
+            tool: "clear_po_draft",
             args: { ...args, draft_id: current.id },
             expect: "CLEAR",
-            what: `This throws away your draft order (${lines}).`,
+            what: `This throws away your purchase-order draft (${lines}).`,
             field: "CLEAR",
           });
           if (!confirmation.confirmed) return confirmation.result;
         }
         const draft = await state().clearDraft();
-        return { content: [{ type: "text", text: draft ? "Cleared the draft order." : "There was no draft order to clear." }], structuredContent: { draft: null } };
+        return { content: [{ type: "text", text: draft ? "Cleared the purchase-order draft." : "There was no draft to clear." }], structuredContent: { draft: null } };
       } catch (error) {
-        return failure("clear_draft", error, ctx.requestId);
+        return failure("clear_po_draft", error, ctx.requestId);
       }
     },
   );
 
   server.registerTool(
-    "submit_draft",
+    "submit_po_draft",
     {
-      title: "Submit the draft as an order",
+      title: "Submit the draft as a purchase order",
       description:
-        "Turns the user's draft into a real order in the sales database, then clears the draft. It checks the customer and every product first and, " +
-        "if one is wrong, says which and keeps the draft so it can be fixed with add_to_draft or clear_draft. " +
-        "Confirm the customer, products and quantities with the user before calling it. Safe to retry: a draft is never ordered twice.",
+        "Turns the user's draft into a purchase order waiting for a manager's approval, then clears the draft. It checks the supplier, every SKU and the supplier's prices first and, " +
+        "if one is wrong, says which and keeps the draft so it can be fixed. Confirm the supplier, products and quantities with the user first. " +
+        "Safe to retry: a draft is never ordered twice. Opens the purchase-order card.",
       inputSchema: z.object({}),
-      outputSchema: SubmitOutput,
+      outputSchema: PoOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: widgetMeta("poCard"),
     },
     async () => {
       try {
         const stub = state();
         const draft = await stub.viewDraft();
-        if (!draft || draft.items.length === 0) return fail("There is no draft order with products to submit. Add products with add_to_draft first.");
-        if (!draft.customer_email) return fail("The draft has no customer yet. Ask the user for the customer and add it with add_to_draft (customer_email).");
+        if (!draft || draft.items.length === 0) return fail("There is no draft with products to submit. Add products with add_to_po_draft first.");
+        if (!draft.supplier) return fail("The draft has no supplier yet. Ask the user which supplier and add it with add_to_po_draft (supplier).");
         // The draft's ID goes with the order, so a retry after a lost reply finds this order instead of making a second.
-        const order = await placeOrder(
-          db.write,
-          ctx,
-          { customer_email: draft.customer_email, items: draft.items, order_date: draft.order_date ?? undefined },
-          draft.id,
+        const made = await db.write((q) =>
+          createPurchaseOrder(q, ctx.orgId, ctx.userId, { supplier: draft.supplier!, items: draft.items, note: draft.note ?? undefined }, `draft:${draft.id}`),
         );
+        if (!made.already_created) await startRun(made.po);
         // Cleared only now, after the order is saved. If this fails, the retry above returns the same order.
         await stub.finishDraft(draft.id);
-        const text = order.already_placed
-          ? `This draft was already submitted as order ${order.order_no}; no second order was made. The draft is now cleared.`
-          : `Created order ${order.order_no} for ${order.customer}: ${order.items.length} product(s), total ${order.total}. The draft is cleared.`;
-        return { content: [{ type: "text", text }], structuredContent: order };
+        const view = await poView(deps, made.po, { already_done: made.already_created });
+        const text = made.already_created
+          ? `This draft was already submitted as ${view.po_no}; no second order was made. The draft is now cleared.`
+          : `Created ${view.po_no} to ${view.supplier}, total ${view.currency} ${view.total.toLocaleString("en-US")}, waiting for a manager's approval. The draft is cleared.`;
+        return { content: [{ type: "text", text }], structuredContent: view };
       } catch (error) {
-        if (error instanceof InputProblem) return fail(`${error.message} The draft is kept; fix it with add_to_draft or clear_draft.`);
-        return failure("submit_draft", error, ctx.requestId);
+        if (error instanceof InputProblem) return fail(`${error.message} The draft is kept; fix it with add_to_po_draft or clear_po_draft.`);
+        return failure("submit_po_draft", error, ctx.requestId);
       }
     },
   );

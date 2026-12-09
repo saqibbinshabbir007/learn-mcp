@@ -1,7 +1,7 @@
 // Reading and changing a company's plan in Neon (step 20). Every function here
 // runs through a TenantDb for one company, so row-level security applies; the
-// only query without a company is the webhook's lookup in src/sales/db.ts.
-import type { Queryable } from "../sales/db";
+// only query without a company is the webhook's lookup in src/db/client.ts.
+import type { Queryable } from "../db/client";
 import { tenantKey } from "../tenant/context";
 import type { TenantDb } from "../tenant/router";
 import { PlanCode, type CompanyPlan } from "./plans";
