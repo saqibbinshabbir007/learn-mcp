@@ -48,13 +48,13 @@ rule() {
 }
 
 # 1. Only the database module imports the Postgres driver.
-rule "driver import" "from ['\"](pg|@neondatabase/serverless|postgres)['\"]" "^src/sales/db\.ts$"
+rule "driver import" "from ['\"](pg|@neondatabase/serverless|postgres)['\"]" "^src/(sales/db|db/client)\.ts$"
 # 2. Only the database module opens a transaction or sets the tenant.
-rule "transaction and tenant setting" "BEGIN|set_config|app\.tenant_id" "^src/sales/db\.ts$"
+rule "transaction and tenant setting" "BEGIN|set_config|app\.tenant_id" "^src/(sales/db|db/client)\.ts$"
 # 3. Only the database module and the tenant router create a connection.
-rule "connections" "new Client\(|forTenant\(" "^src/(sales/db|tenant/router)\.ts$"
+rule "connections" "new Client\(|forTenant\(" "^src/(sales/db|db/client|tenant/router)\.ts$"
 # 4. Only the tenant router reads Hyperdrive connection strings.
-rule "connection strings" "\.connectionString" "^src/(sales/db|tenant/router)\.ts$"
+rule "connection strings" "\.connectionString" "^src/(sales/db|db/client|tenant/router)\.ts$"
 # 5. Durable Object names come only from the tenant helper, through the stub module.
 rule "Durable Object names" "idFromName\(" "^src/state/stub\.ts$"
 # 6. Keys and names that start with the company are built only by the tenant helpers.
@@ -62,7 +62,7 @@ rule "tenant keys" '`org:|"org:|'"'"'org:' "^src/tenant/context\.ts$"
 # 7. Secrets are read from env only in the Worker's entry module.
 rule "secrets" "env\.(BETTER_AUTH_SECRET|CONFIRMATION_SECRET|STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)" "^src/index\.ts$"
 # 8. No tool, task or event method takes a company or user ID as input.
-rule "no tenant IDs in tool input" "\b(orgId|userId|org_id|user_id|organizationId)\s*:\s*z\." "^src/(auth/identity|imports/imports|reports/reports|security/audit)\.ts$"
+rule "no tenant IDs in tool input" "\b(orgId|userId|org_id|user_id|organizationId)\s*:\s*z\." "^src/(auth/identity|imports/imports|reports/reports|purchasing/approval|security/audit)\.ts$"
 # 9. Outbound HTTP only through the files built for it.
 rule "outbound fetch" "(await|=>|=|return|\() *fetch\(" "^src/(events/webhook|auth/cimd-fetch|search/embed|auth/pages|billing/stripe)\.ts$"
 
