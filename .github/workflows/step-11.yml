@@ -1,0 +1,42 @@
+name: step-11
+
+# The step 11 tests (widgets, skills and Durable Objects included), against a throwaway
+# Postgres with pgvector. Embeddings come from the deterministic test embedder,
+# so CI needs no network access and no secrets.
+on:
+  push:
+    paths: ["step-11-durable-objects/**", ".github/workflows/step-11.yml"]
+  pull_request:
+    paths: ["step-11-durable-objects/**", ".github/workflows/step-11.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-11-durable-objects
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PG_TEST_URL: postgresql://postgres@127.0.0.1:54329/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-11-durable-objects/package-lock.json
+      - run: npm ci
+      - run: npm run build:widgets
+      - run: npx tsc --noEmit
+      - run: npx tsc -p widgets
+      - run: npm test
