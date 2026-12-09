@@ -1,0 +1,8 @@
+{
+  // Only for scripts on my machine (npm run embed, npm run eval:retrieval):
+  // Wrangler's getPlatformProxy reads this to give Node a remote AI binding,
+  // signed in with the same Wrangler login used to deploy, so no API token is stored.
+  "name": "learn-mcp-step-13-scripts",
+  "compatibility_date": "2026-12-09",
+  "ai": { "binding": "AI", "remote": true }
+}
