@@ -66,6 +66,8 @@ jobs:
     steps:
       - name: Skip until the Cloudflare secrets are set
         id: ready
+        # Runs before checkout, so from the workspace root, not the step folder.
+        working-directory: .
         run: echo "ok=${{ env.CLOUDFLARE_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         if: steps.ready.outputs.ok == 'true'
@@ -99,6 +101,8 @@ jobs:
     steps:
       - name: Skip until the Anthropic API key is set
         id: ready
+        # Runs before checkout, so from the workspace root, not the step folder.
+        working-directory: .
         run: echo "ok=${{ env.ANTHROPIC_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         if: steps.ready.outputs.ok == 'true'
@@ -124,6 +128,8 @@ jobs:
     steps:
       - name: Skip until the Cloudflare secrets are set
         id: ready
+        # Runs before checkout, so from the workspace root, not the step folder.
+        working-directory: .
         run: echo "ok=${{ env.CLOUDFLARE_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         if: steps.ready.outputs.ok == 'true'
