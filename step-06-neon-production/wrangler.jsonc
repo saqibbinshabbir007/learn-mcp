@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  // Set to the day this step was created, in UTC. A local date ahead of UTC is rejected.
+  "compatibility_date": "2026-12-09",
+  "observability": { "enabled": true },
+  // Some packages import "zod" and others "zod/v4". Both are the same Zod 4, but
+  // esbuild would bundle them as two copies, and the Worker then fails at startup
+  // with "ZodLazy is not a constructor". The alias makes it one copy.
+  "alias": { "zod/v4": "zod" },
+  "vars": {
+    // The public origin. Tokens are issued for, and checked against, this URL plus /mcp.
+    // npm run dev overrides it with http://localhost:8787 from .dev.vars.
+    "BETTER_AUTH_URL": "https://learn-mcp-step-06.saqibshabbir.workers.dev"
+  },
+  "d1_databases": [
+    // Auth data only: users, sessions, companies, members, OAuth clients and tokens.
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-06-auth",
+      "database_id": "e3e4aabb-eaf7-47aa-8dac-611c980c0911",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "hyperdrive": [
+    // Neon step-06 branch, as stockroom_app (the connector role: no BYPASSRLS,
+    // no schema changes). Query caching is off: a cache keyed on the SQL text
+    // and parameters does not see app.tenant_id, so it could hand one company
+    // the rows another company's identical query returned.
+    // Local dev and tests use localConnectionString or the
+    // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE variable instead,
+    // pointed at the step-06-dev branch.
+    {
+      "binding": "HYPERDRIVE",
+      "id": "43e1ed77d4f34d4181267eb46d70b69e"
+    }
+  ]
+  // Secrets (`wrangler secret put`, and .dev.vars locally):
+  // - BETTER_AUTH_SECRET signs sessions and tokens.
+  // The Worker holds no database connection string; Hyperdrive holds it.
+}
