@@ -91,6 +91,7 @@ const STYLE = `
   .pair { display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
   .avatar { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--border); background: var(--subtle); display: grid; place-items: center; font-weight: 600; }
   .avatar.brand { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+  .avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
   .pair .line { width: 32px; height: 1px; background: var(--border); }
   dl { margin: 0 0 16px; border: 1px solid var(--border); border-radius: 10px; }
   dl > div { display: flex; justify-content: space-between; gap: 24px; padding: 12px 14px; }
@@ -176,7 +177,7 @@ const COMMON_SCRIPT = `
   function initial(text) { return (text || "?").trim().charAt(0).toUpperCase() || "?"; }
 `;
 
-function page(title: string, body: string, script: string, nonce: string): Response {
+function page(title: string, body: string, script: string, nonce: string, imgSrc = "'none'"): Response {
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -198,7 +199,7 @@ ${body}
       "content-type": "text/html; charset=utf-8",
       // Only our own inline code runs, the page cannot be framed (clickjacking on
       // the consent button), and requests go back to this origin only.
-      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      "content-security-policy": `default-src 'none'; img-src ${imgSrc}; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       "x-frame-options": "DENY",
       "referrer-policy": "no-referrer",
       "cache-control": "no-store",
@@ -397,8 +398,39 @@ export function consentPage(): Response {
   try { fallback = new URL(clientId).hostname; } catch {}
   setClient(fallback);
   try { document.getElementById("redirect").textContent = new URL(params.get("redirect_uri") || "").host; } catch {}
+  // Show the app's own logo only when its identity is proven by its domain: a
+  // client ID that is an https URL (a Client ID Metadata Document) and a logo on
+  // https. A client that registered itself could claim any logo, so it keeps the
+  // plain initial and cannot pose as a well-known app.
+  // Candidates in order; the first one that loads replaces the initial.
+  function showLogo(candidates) {
+    if (!clientId.startsWith("https://")) return;
+    const urls = candidates.filter((url) => { try { return new URL(url).protocol === "https:"; } catch { return false; } });
+    const tryNext = () => {
+      const url = urls.shift();
+      if (!url) return;
+      const img = document.createElement("img");
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("load", () => document.getElementById("client-initial").replaceChildren(img));
+      img.addEventListener("error", tryNext);
+      img.src = url;
+    };
+    tryNext();
+  }
   getJson("/oauth2/public-client?client_id=" + encodeURIComponent(clientId))
-    .then((client) => { if (client && client.client_name) setClient(String(client.client_name).slice(0, 80)); })
+    .then((client) => {
+      if (client && client.client_name) setClient(String(client.client_name).slice(0, 80));
+      // The app's own logo first. If its document has none, use the standard icons
+      // from the domain that hosts its client ID, which is the domain we verified.
+      const candidates = [];
+      if (client && client.logo_uri) candidates.push(String(client.logo_uri));
+      try {
+        const origin = new URL(clientId).origin;
+        candidates.push(origin + "/apple-touch-icon.png", origin + "/favicon.ico");
+      } catch {}
+      showLogo(candidates);
+    })
     .catch(() => {});
   getJson("/get-session")
     .then((session) => { document.getElementById("account").textContent = (session && session.user && session.user.email) || "Not signed in"; })
@@ -436,5 +468,6 @@ export function consentPage(): Response {
   }
   allow.addEventListener("click", () => decide(true, allow));
   deny.addEventListener("click", () => decide(false, deny));`;
-  return page("Allow access", body, script, newNonce());
+  // Only the consent page loads an image: the app's logo, from https.
+  return page("Allow access", body, script, newNonce(), "https:");
 }
