@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-04",
+  "main": "src/index.ts",
+  // Set to the day this step was created, in UTC. A local date ahead of UTC is rejected.
+  "compatibility_date": "2026-12-09",
+  "observability": { "enabled": true },
+  // Some packages import "zod" and others "zod/v4". Both are the same Zod 4, but
+  // esbuild would bundle them as two copies, and the Worker then fails at startup
+  // with "ZodLazy is not a constructor". The alias makes it one copy.
+  "alias": { "zod/v4": "zod" },
+  "vars": {
+    // The public origin. Tokens are issued for, and checked against, this URL plus /mcp.
+    // npm run dev overrides it with http://localhost:8787 from .dev.vars.
+    "BETTER_AUTH_URL": "https://learn-mcp-step-04.saqibshabbir.workers.dev"
+  },
+  "kv_namespaces": [
+    // Notes stay in KV, now under org:<orgId>:user:<userId>:note:<noteId> keys.
+    { "binding": "NOTES", "id": "b9ab661065bc4b9e82a937b89c7b1d9d" }
+  ],
+  "d1_databases": [
+    // Auth data only: users, sessions, companies, members, OAuth clients and tokens.
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "be96ee7c-7c09-4167-a27c-05826038b066",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // BETTER_AUTH_SECRET is a secret: `wrangler secret put BETTER_AUTH_SECRET`, and in .dev.vars locally.
+}
