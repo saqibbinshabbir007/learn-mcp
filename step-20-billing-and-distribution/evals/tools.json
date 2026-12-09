@@ -32,6 +32,7 @@
       ]
     },
     "annotations": {
+      "title": "Add or replace a sales policy document (admins only)",
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": true,
@@ -89,6 +90,7 @@
       ]
     },
     "annotations": {
+      "title": "Add to the draft order",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
@@ -141,7 +143,9 @@
       ]
     },
     "annotations": {
+      "title": "Answer a sales question",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -164,6 +168,7 @@
       ]
     },
     "annotations": {
+      "title": "Approve a sales report (admins only)",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": true,
@@ -182,6 +187,16 @@
           "minLength": 1,
           "maxLength": 100000,
           "description": "The CSV text, header line first."
+        },
+        "confirmation_token": {
+          "description": "Only for clients without forms: the confirmation_token the first call returned. Leave out on the first call.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "confirm_text": {
+          "description": "Only with confirmation_token: exactly what the user typed to confirm.",
+          "type": "string",
+          "maxLength": 254
         }
       },
       "required": [
@@ -189,6 +204,7 @@
       ]
     },
     "annotations": {
+      "title": "Import orders from CSV (admins only)",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
@@ -215,6 +231,7 @@
       }
     },
     "annotations": {
+      "title": "Clear the draft order",
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": true,
@@ -243,7 +260,9 @@
       ]
     },
     "annotations": {
+      "title": "Compare the flat sheet with the normalized design",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -300,6 +319,7 @@
       ]
     },
     "annotations": {
+      "title": "Create an order",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
@@ -315,7 +335,9 @@
       "properties": {}
     },
     "annotations": {
+      "title": "Describe the sales database",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -345,7 +367,9 @@
       ]
     },
     "annotations": {
+      "title": "Find products by what they are for",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -369,10 +393,21 @@
         "confirmed_size": {
           "description": "Only for clients without Tasks: the user has confirmed a range longer than a year.",
           "type": "boolean"
+        },
+        "confirmation_token": {
+          "description": "Only for clients without forms: the confirmation_token the first call returned. Leave out on the first call.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "confirm_text": {
+          "description": "Only with confirmation_token: exactly what the user typed to confirm.",
+          "type": "string",
+          "maxLength": 254
         }
       }
     },
     "annotations": {
+      "title": "Build a sales report (task)",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
@@ -394,7 +429,9 @@
       "properties": {}
     },
     "annotations": {
+      "title": "Show the company playbook",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -407,7 +444,9 @@
       "properties": {}
     },
     "annotations": {
+      "title": "Show company settings",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -427,8 +466,32 @@
       }
     },
     "annotations": {
+      "title": "Check an order import",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_my_plan",
+    "description": "Shows the company's Stockroom plan, how many of this month's usage units it has used and when they reset, and the other plans. Use it when the user asks about their plan, usage or limits, or after a tool says the monthly limit is reached. Most tool calls cost 1 unit; reports cost 20 units per month they cover, imports 1 unit per 10 rows. It does not use any units.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "Show the company's plan and usage",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://stockroom/my-plan.html"
+      },
+      "ui/resourceUri": "ui://stockroom/my-plan.html"
     }
   },
   {
@@ -449,7 +512,9 @@
       ]
     },
     "annotations": {
+      "title": "Show one order",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -469,7 +534,9 @@
       }
     },
     "annotations": {
+      "title": "Check a sales report",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -499,7 +566,9 @@
       }
     },
     "annotations": {
+      "title": "Sales KPIs",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     },
     "_meta": {
@@ -548,7 +617,9 @@
       ]
     },
     "annotations": {
+      "title": "Summarize sales",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     },
     "_meta": {
@@ -587,6 +658,7 @@
       ]
     },
     "annotations": {
+      "title": "Invite someone to the company (admins only)",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": true,
@@ -614,7 +686,9 @@
       }
     },
     "annotations": {
+      "title": "Show the audit log (admins only)",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -627,7 +701,9 @@
       "properties": {}
     },
     "annotations": {
+      "title": "List company members (admins only)",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -640,7 +716,9 @@
       "properties": {}
     },
     "annotations": {
+      "title": "List my companies",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -688,7 +766,9 @@
       }
     },
     "annotations": {
+      "title": "List orders",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     },
     "_meta": {
@@ -727,7 +807,9 @@
       }
     },
     "annotations": {
+      "title": "List recent events",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -772,7 +854,9 @@
       }
     },
     "annotations": {
+      "title": "Open the order form",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     },
     "_meta": {
@@ -812,6 +896,7 @@
       ]
     },
     "annotations": {
+      "title": "Remove someone from the company (admins only)",
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": true,
@@ -837,7 +922,9 @@
       ]
     },
     "annotations": {
+      "title": "Search the sales policies",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -853,10 +940,21 @@
           "type": "integer",
           "minimum": 2000,
           "maximum": 2100
+        },
+        "confirmation_token": {
+          "description": "Only for clients without forms: the confirmation_token the first call returned. Leave out on the first call.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "confirm_text": {
+          "description": "Only with confirmation_token: exactly what the user typed to confirm.",
+          "type": "string",
+          "maxLength": 254
         }
       }
     },
     "annotations": {
+      "title": "Start a yearly sales report",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
@@ -878,6 +976,7 @@
       "properties": {}
     },
     "annotations": {
+      "title": "Submit the draft as an order",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": true,
@@ -921,6 +1020,7 @@
       ]
     },
     "annotations": {
+      "title": "Set the company playbook (admins only)",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
@@ -960,10 +1060,39 @@
       }
     },
     "annotations": {
+      "title": "Change company settings (admins only)",
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
+    }
+  },
+  {
+    "name": "upgrade_plan",
+    "description": "Starts a Stripe Checkout, in test mode, to move the company to a bigger plan (team or business). Only owners and admins can use it; for members it returns a permission error, so do not retry. Call it only when the user asks to upgrade. It opens Stripe's own checkout page outside the chat; never ask the user for card details. The plan changes only when Stripe confirms the payment, usually within a minute; check with get_my_plan.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "plan": {
+          "type": "string",
+          "enum": [
+            "team",
+            "business"
+          ],
+          "description": "The plan to move to."
+        }
+      },
+      "required": [
+        "plan"
+      ]
+    },
+    "annotations": {
+      "title": "Upgrade the company's plan (admins only)",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
     }
   },
   {
@@ -975,7 +1104,9 @@
       "properties": {}
     },
     "annotations": {
+      "title": "Show the draft order",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   },
@@ -988,7 +1119,9 @@
       "properties": {}
     },
     "annotations": {
+      "title": "Show my account",
       "readOnlyHint": true,
+      "destructiveHint": false,
       "openWorldHint": false
     }
   }

@@ -1,6 +1,7 @@
 // Yearly sales reports (step 13): the SQL, the page reader and the totals.
 // The Workflow and the tools both use these.
 import { z } from "zod";
+import { PlanCode } from "../billing/plans";
 import type { Queryable } from "../sales/db";
 
 /** Orders read per Workflow step. Each page is one step, so a retry re-reads one page, not the year. */
@@ -25,6 +26,8 @@ export const ReportParams = z.object({
   to: IsoDate,
   /** Already confirmed through the two-call fallback, for clients without Tasks: skip the size question. */
   confirmed: z.boolean().optional(),
+  /** The company's plan when the run started (step 20); the run stops if the company drops below it. */
+  plan: PlanCode.optional(),
 });
 export type ReportParams = z.infer<typeof ReportParams>;
 

@@ -73,6 +73,11 @@ beforeAll(async () => {
         org,
         org === OTHER ? "user_other_company" : "user_own",
       ]);
+      // And a plan, a Checkout session and a Stripe event, so the matrix covers the billing tables (step 20).
+      const tag = org === OTHER ? "other" : "own";
+      await client.query("INSERT INTO company_plans (org_id, plan, status, stripe_subscription_id) VALUES ($1, 'team', 'active', $2)", [org, `sub_matrix_${tag}`]);
+      await client.query("INSERT INTO checkout_sessions (session_id, org_id, plan, created_by) VALUES ($1, $2, 'team', 'test')", [`cs_test_matrix_${tag}`, org]);
+      await client.query("INSERT INTO stripe_events (event_id, org_id, type, created, outcome) VALUES ($1, $2, 'checkout.session.completed', 1, 'applied')", [`evt_matrix_${tag}`, org]);
       await client.query("COMMIT");
     }
   });
@@ -93,23 +98,29 @@ describe("roles and database objects", () => {
     expect(role).toEqual({ rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false });
   });
 
-  it("forces row-level security, with one policy, on every business table", async () => {
+  it("forces row-level security, with one tenant policy, on every business table", async () => {
     const tables = await withAdmin(async (client) => {
-      const { rows } = await client.query<{ name: string; enabled: boolean; forced: boolean; policies: number; check: string; using: string }>(`
+      const { rows } = await client.query<{ name: string; enabled: boolean; forced: boolean; policies: number; check: string; using: string; others: string[] }>(`
         SELECT n.nspname || '.' || c.relname AS name, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,
-               count(p.polname)::int AS policies,
-               max(pg_get_expr(p.polwithcheck, p.polrelid)) AS check, max(pg_get_expr(p.polqual, p.polrelid)) AS using
+               count(p.polname) FILTER (WHERE p.polname = 'tenant_isolation')::int AS policies,
+               max(pg_get_expr(p.polwithcheck, p.polrelid)) FILTER (WHERE p.polname = 'tenant_isolation') AS check,
+               max(pg_get_expr(p.polqual, p.polrelid)) FILTER (WHERE p.polname = 'tenant_isolation') AS using,
+               coalesce(array_agg(p.polname::text || ':' || p.polcmd::text) FILTER (WHERE p.polname <> 'tenant_isolation'), '{}') AS others
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         LEFT JOIN pg_policy p ON p.polrelid = c.oid
-        WHERE c.relkind = 'r' AND n.nspname IN ('public', 'staging') AND c.relname <> 'schema_migrations'
+        -- plans (step 20) is the price list, the same for every company: it has no org_id and no company data.
+        WHERE c.relkind = 'r' AND n.nspname IN ('public', 'staging') AND c.relname NOT IN ('schema_migrations', 'plans')
         GROUP BY 1, 2, 3 ORDER BY 1`);
       return rows;
     });
-    expect(tables.length).toBe(21);
+    expect(tables.length).toBe(24);
     for (const table of tables) {
       expect(table, table.name).toMatchObject({ enabled: true, forced: true, policies: 1 });
       expect(table.using, table.name).toContain("current_setting('app.tenant_id'::text, true)");
       expect(table.check, table.name).toBe(table.using);
+      // The only other policy anywhere: the Stripe webhook's read-only lookup of one billing row (step 20).
+      const allowed = ["public.checkout_sessions", "public.company_plans"].includes(table.name) ? ["billing_lookup:r"] : [];
+      expect(table.others, table.name).toEqual(allowed);
     }
   });
 
@@ -351,5 +362,39 @@ describe("the data matrix through every tool", () => {
     expect(reply.result?.isError).toBe(true);
     expect(reply.result?.content?.[0]?.text).toMatch(/^Not in the catalog: Basmati Rice 5kg \[other company\]\. Products: /);
     expect(reply.result?.content?.[0]?.text?.split("Products: ")[1]).not.toContain(CANARY);
+  });
+});
+
+describe("the Stripe webhook's narrow lookup (step 20)", () => {
+  it("shows one billing row for the ID it was given, and nothing else, with no company set", async () => {
+    const findings = await withApp(async (client) => {
+      await client.query("BEGIN READ ONLY");
+      try {
+        await client.query("SELECT set_config('app.billing_lookup', 'cs_test_matrix_own', true)");
+        return {
+          session: (await client.query("SELECT org_id FROM checkout_sessions")).rows,
+          plans: (await client.query("SELECT org_id FROM company_plans")).rows,
+          events: (await client.query("SELECT count(*)::int AS n FROM stripe_events")).rows[0].n,
+          orders: (await client.query("SELECT count(*)::int AS n FROM orders")).rows[0].n,
+        };
+      } finally {
+        await client.query("ROLLBACK");
+      }
+    });
+    expect(findings).toEqual({ session: [{ org_id: OWN }], plans: [], events: 0, orders: 0 });
+  });
+
+  it("cannot write through the lookup", async () => {
+    const error = await withApp(async (client) => {
+      await client.query("BEGIN");
+      try {
+        await client.query("SELECT set_config('app.billing_lookup', 'sub_matrix_own', true)");
+        const updated = await client.query("UPDATE company_plans SET plan = 'business' WHERE stripe_subscription_id = 'sub_matrix_own'");
+        return updated.rowCount;
+      } finally {
+        await client.query("ROLLBACK");
+      }
+    });
+    expect(error).toBe(0);
   });
 });

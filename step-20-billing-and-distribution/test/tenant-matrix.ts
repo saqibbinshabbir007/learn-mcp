@@ -25,6 +25,9 @@ export const BUSINESS_TABLES = [
   "event_outbox",
   "event_subscribers",
   "audit_log",
+  "company_plans",
+  "checkout_sessions",
+  "stripe_events",
 ] as const;
 
 // Refused by a policy, or by a missing privilege (the flat sheet is read only).

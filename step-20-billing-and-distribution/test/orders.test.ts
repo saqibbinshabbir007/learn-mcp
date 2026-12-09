@@ -109,7 +109,7 @@ describe("create_order", () => {
     const create = tools.find((tool) => tool.name === "create_order")!;
     expect(create.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
     const salesWriters = tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name);
-    expect(salesWriters.sort()).toEqual(["add_policy_document", "add_to_draft", "approve_report", "bulk_import_orders", "clear_draft", "create_order", "generate_sales_report", "invite_member", "remove_member", "start_sales_report", "submit_draft", "update_company_playbook", "update_company_settings"]);
+    expect(salesWriters.sort()).toEqual(["add_policy_document", "add_to_draft", "approve_report", "bulk_import_orders", "clear_draft", "create_order", "generate_sales_report", "invite_member", "remove_member", "start_sales_report", "submit_draft", "update_company_playbook", "update_company_settings", "upgrade_plan"]);
   });
 
   it("creates an order with its lines, charging today's list price, and lists it first", async () => {

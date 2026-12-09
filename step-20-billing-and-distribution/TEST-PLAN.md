@@ -36,8 +36,10 @@ The prompts come from `evals/prompts.json` where one exists. Admin-only tools ar
 | [ ] | `get_company_playbook` | member | "What does our playbook say about targets?" | none | | | |
 | [ ] | `get_company_settings` | member | "What are our company settings?" | none | | | |
 | [ ] | `get_import_status` | member | After the CSV import: "Did the import finish?" | none | | | |
+| [ ] | `get_my_plan` | admin | What plan are we on, and how much have we used? | My plan | | | |
 | [ ] | `get_order` | member | Pull up the details of order SO-0042. | none | | | |
 | [ ] | `get_report_status` | member | "How is the sales report going?" (in a client without Tasks) | none | | | |
+| [ ] | `get_sales_kpis` | admin | How are we doing this month? | KPI cards | | | |
 | [ ] | `get_sales_summary` | member | How did sales go month by month this year? A chart would be great. | sales-chart | | | |
 | [ ] | `invite_member` | admin | Invite sana@stockroom-demo.pk to our company as staff. | none | | | |
 | [ ] | `list_audit_log` | admin | Who used Stockroom's remove member tool recently? Show me the audit log. | none | | | |
@@ -52,6 +54,7 @@ The prompts come from `evals/prompts.json` where one exists. Admin-only tools ar
 | [ ] | `submit_draft` | member | Submit my draft order. | none | | | |
 | [ ] | `update_company_playbook` | admin | Our monthly revenue target is now 2,500,000. Update the playbook. | none | | | |
 | [ ] | `update_company_settings` | admin | Change our currency to USD. | none | | | |
+| [ ] | `upgrade_plan` | admin | Upgrade us to the Team plan. (Stripe test card 4242 4242 4242 4242 on Stripe's page; then ask for the plan again) | none (opens Stripe) | | | ChatGPT listing: not offered |
 | [ ] | `view_draft` | member | What's in my draft right now? | none | | | |
 | [ ] | `who_am_i` | member | Which company am I signed in as, and what's my role? | none | | | |
 
@@ -82,3 +85,13 @@ The prompts come from `evals/prompts.json` where one exists. Admin-only tools ar
 | claude.ai | | | |
 | Claude Desktop | | | |
 | ChatGPT | | | |
+
+## Step 20: limits and billing
+
+| Done | Check | claude.ai | Claude Desktop | ChatGPT |
+| --- | --- | --- | --- | --- |
+| [ ] | With the test company set to Free and 995 units used, six list requests: five answer, the sixth says the monthly limit is reached, when it resets, and (admin) gives the upgrade link | | | |
+| [ ] | As Member at the limit: the same message without a link | | | |
+| [ ] | On Free, "Run the 2025 sales report" first asks to confirm it uses 240 of 1,000 units | | | |
+| [ ] | `upgrade_plan` opens Stripe Checkout in the browser (URL elicitation or link); after paying with the test card, `get_my_plan` shows Team | | | |
+| [ ] | ChatGPT listing deployment (`SHOW_UPGRADES=false`): no plan list, no upgrade link, no `upgrade_plan` | | | |

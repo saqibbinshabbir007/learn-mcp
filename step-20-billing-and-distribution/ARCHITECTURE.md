@@ -12,7 +12,7 @@ Most of this server's code is written with a coding agent, so I do not read ever
 | `src/tenant/` | The tenant context (company, user, role, tier) per request, the tenant envelope for background work, tenant-scoped names, and the tenant router that picks the database. |
 | `src/sales/db.ts` | The only code that talks to Postgres. It owns the driver, the transaction and `set_config('app.tenant_id', ...)`. |
 | `src/state/` | The `UserState` Durable Object (drafts, rate limits, subscriptions, delivered events) and the one function that names it. |
-| `src/sales/`, `src/dashboard/`, `src/company/`, `src/search/`, `src/imports/`, `src/reports/`, `src/events/`, `src/skills/` | Features. Each registers its tools and gets data through a `TenantDb` it is handed. |
+| `src/sales/`, `src/dashboard/`, `src/billing/`, `src/company/`, `src/search/`, `src/imports/`, `src/reports/`, `src/events/`, `src/skills/` | Features. Each registers its tools and gets data through a `TenantDb` it is handed. |
 | `src/security/` | Scopes, confirmations, the audit log and the untrusted-content marking. |
 | `src/observability/` | Spans for traces. |
 | `src/ui/`, `widgets/` | The MCP Apps widgets and their registration. Widgets are built from `widgets/lib` (step 19). |

@@ -81,13 +81,15 @@ export type Confirmation = { confirmed: true } | { confirmed: false; result: Cal
 export async function confirmDestructive(
   codec: RequestStateCodec<ConfirmState>,
   serverCtx: unknown,
-  spec: { tool: string; args: Record<string, unknown>; expect: string; what: string; field: string },
+  spec: { tool: string; args: Record<string, unknown>; expect: string; what: string; field: string; irreversible?: boolean },
 ): Promise<Confirmation> {
   const sctx = serverCtx as ServerCtx;
   const argsHash = await hashArgs(spec.args);
   const matches = (state: ConfirmState | undefined) => state?.tool === spec.tool && state.args === argsHash;
   const typedOk = (typed: unknown) => typeof typed === "string" && typed.trim().toLowerCase() === spec.expect.toLowerCase();
   const nothing = " Nothing was changed.";
+  // Step 20 reuses this for costly actions, which use part of the plan but can be undone.
+  const undoNote = spec.irreversible === false ? "" : " This cannot be undone.";
 
   // A retry carrying requestState: the SDK has already verified its seal, expiry and binding.
   const state = sctx.mcpReq.requestState?.<ConfirmState>();
@@ -120,7 +122,7 @@ export async function confirmDestructive(
       result: inputRequired({
         inputRequests: {
           confirm: inputRequired.elicit({
-            message: `${spec.what} This cannot be undone. Type ${spec.field} to confirm.`,
+            message: `${spec.what}${undoNote} Type ${spec.field} to confirm.`,
             requestedSchema: {
               type: "object",
               properties: { typed: { type: "string", title: `Type ${spec.field}`, maxLength: 254 } },
@@ -139,7 +141,7 @@ export async function confirmDestructive(
         {
           type: "text",
           text:
-            `${spec.what} This cannot be undone, so it needs the user's confirmation. Ask the user to type ${spec.field}, ` +
+            `${spec.what}${undoNote} It needs the user's confirmation. Ask the user to type ${spec.field}, ` +
             `then call ${spec.tool} again with the same arguments plus confirmation_token and confirm_text (what they typed). The token expires in five minutes.`,
         },
       ],

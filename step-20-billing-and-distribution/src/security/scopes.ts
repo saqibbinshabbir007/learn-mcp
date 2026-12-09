@@ -29,6 +29,8 @@ export const WRITE_TOOLS = new Set([
   "submit_draft",
   "update_company_playbook",
   "update_company_settings",
+  // Step 20: starts a paid checkout for the company.
+  "upgrade_plan",
 ]);
 
 /** Extension methods that change something: answering or cancelling a task, and webhook subscriptions. */

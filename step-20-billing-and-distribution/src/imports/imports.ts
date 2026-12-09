@@ -1,6 +1,7 @@
 // Bulk order imports (step 12). The tool records an import and queues its
 // rows; the consumer turns each row into an order. All SQL for both is here.
 import { z } from "zod";
+import { PlanCode } from "../billing/plans";
 import type { Queryable } from "../sales/db";
 import { IMPORT_COLUMNS, type CsvRow } from "./csv";
 
@@ -11,6 +12,8 @@ export const ImportMessage = z.object({
   envelope: z.object({ orgId: z.string().min(1).max(64), userId: z.string().min(1).max(64), requestId: z.string().min(1).max(64) }),
   import_id: z.string().uuid(),
   rows: z.array(z.object({ row_no: z.number().int().min(1).max(1000), fields: z.array(z.string().max(1000)).max(20) })).min(1).max(ROWS_PER_MESSAGE),
+  /** The company's plan when the import started (step 20); the rows stop if the company drops below it. */
+  plan: PlanCode.optional(),
 });
 export type ImportMessage = z.infer<typeof ImportMessage>;
 

@@ -68,7 +68,7 @@ export function registerImportTools(server: McpServer, ctx: TenantContext, db: T
       const envelope = tenantEnvelope(ctx);
       const messages: MessageSendRequest<ImportMessage>[] = [];
       for (let i = 0; i < read.rows.length; i += ROWS_PER_MESSAGE) {
-        messages.push({ body: { envelope, import_id: importId, rows: read.rows.slice(i, i + ROWS_PER_MESSAGE) }, contentType: "json" });
+        messages.push({ body: { envelope, import_id: importId, rows: read.rows.slice(i, i + ROWS_PER_MESSAGE), ...(ctx.plan ? { plan: ctx.plan.code } : {}) }, contentType: "json" });
       }
       try {
         await span("queue.send", { "stockroom.queue": "order-imports", "stockroom.messages": messages.length, "stockroom.org_id": ctx.orgId }, () => queue.sendBatch(messages));

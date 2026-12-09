@@ -36,7 +36,7 @@ export async function startRun(
   await db.write((q) => q.query(REPORT_SQL.INSERT_RUN_SQL, [ctx.orgId, runId, ctx.userId, range.from, range.to]));
   try {
     await span("workflow.create", { "stockroom.workflow": "sales-report", "stockroom.org_id": ctx.orgId }, () =>
-      workflow.create({ id: runId, params: { envelope: tenantEnvelope(ctx), from: range.from, to: range.to, ...(range.confirmed ? { confirmed: true } : {}) } }),
+      workflow.create({ id: runId, params: { envelope: tenantEnvelope(ctx), from: range.from, to: range.to, ...(range.confirmed ? { confirmed: true } : {}), ...(ctx.plan ? { plan: ctx.plan.code } : {}) } }),
     );
   } catch (error) {
     await db.write((q) => q.query(REPORT_SQL.END_RUN_SQL, [ctx.orgId, runId, "failed", "The run could not be started."])).catch(() => undefined);

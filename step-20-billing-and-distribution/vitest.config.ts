@@ -27,6 +27,12 @@ export default defineConfig(async () => {
             BETTER_AUTH_SECRET: "test-only-secret-with-enough-length-0123456789",
             EMBEDDER: "test",
             CONFIRMATION_SECRET: "test-only-confirmation-secret-0123456789abcdef",
+            // Step 20: no Stripe network calls, a test webhook secret, and companies
+            // without a plan row on the business plan, so earlier steps' tests are not
+            // limited by the free plan. test/billing.test.ts sets each plan it needs.
+            STRIPE: "test",
+            STRIPE_WEBHOOK_SECRET: "whsec_test_only_0123456789abcdef",
+            DEFAULT_PLAN: "business",
             // Test-only bindings, never in the deployed Worker.
             TEST_OWNER_DATABASE_URL: postgres.ownerUrl,
             TEST_APP_DATABASE_URL: postgres.appUrl,

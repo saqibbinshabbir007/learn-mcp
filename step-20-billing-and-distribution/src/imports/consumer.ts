@@ -3,6 +3,7 @@
 // "imp:<importId>:<rowNo>", and each row's outcome is recorded once under
 // (import, row number). A message handled twice changes nothing.
 import { currentRole } from "../auth/identity";
+import { planEnded } from "../billing/runtime";
 import { InputProblem, placeOrder } from "../sales/place-order";
 import type { TenantContext } from "../tenant/context";
 import { resolvePlacement, tenantDb, type TenantDb } from "../tenant/router";
@@ -68,6 +69,13 @@ export async function processImportMessage(env: ConsumerEnv, body: unknown): Pro
         : "Stopped: the person who started this import is no longer a member of the company.";
       await db.write((q) => q.query(IMPORT_SQL.REFUSE_SQL, [ctx.orgId, importId, reason]));
       log("import_refused", { orgId: ctx.orgId, importId, requestId: ctx.requestId, stillMember: Boolean(role) });
+      return;
+    }
+    // Step 20: the plan the import was started on must still be the company's.
+    const ended = await planEnded(env, envelope.orgId, parsed.data.plan);
+    if (ended) {
+      await db.write((q) => q.query(IMPORT_SQL.REFUSE_SQL, [ctx.orgId, importId, ended]));
+      log("import_stopped_plan", { orgId: ctx.orgId, importId, requestId: ctx.requestId });
       return;
     }
 

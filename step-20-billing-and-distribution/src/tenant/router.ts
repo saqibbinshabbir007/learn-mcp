@@ -1,4 +1,4 @@
-import { forTenant, type Queryable } from "../sales/db";
+import { forTenant, lookupBillingOwner, type Queryable } from "../sales/db";
 import { span } from "../observability/trace";
 import { tenantKey, type TenantContext, type Tier } from "./context";
 
@@ -64,4 +64,23 @@ export function tenantDb(env: RouterEnv, ctx: TenantContext, placement: Placemen
     read: (work) => span("db.read", { "stockroom.org_id": ctx.orgId, "stockroom.tier": placement.tier }, () => forTenant(connection(), work, { readOnly: true })),
     write: (work) => span("db.write", { "stockroom.org_id": ctx.orgId, "stockroom.tier": placement.tier }, () => forTenant(connection(), work, { readOnly: false })),
   };
+}
+
+/**
+ * Billing data (step 20) is kept in the shared database for every company,
+ * dedicated ones too, like the tenants table: the Stripe webhook must find it
+ * before it knows the company. This is that database, for one company, still
+ * through forTenant so row-level security applies.
+ */
+export function billingDb(env: RouterEnv, orgId: string): TenantDb {
+  const connection = () => ({ connectionString: env.HYPERDRIVE.connectionString, orgId });
+  return {
+    read: (work) => span("db.read", { "stockroom.org_id": orgId, "stockroom.store": "billing" }, () => forTenant(connection(), work, { readOnly: true })),
+    write: (work) => span("db.write", { "stockroom.org_id": orgId, "stockroom.store": "billing" }, () => forTenant(connection(), work, { readOnly: false })),
+  };
+}
+
+/** The company a Checkout session or subscription belongs to, by the webhook's narrow lookup. */
+export function billingOwnerOf(env: RouterEnv, kind: "checkout_session" | "subscription", id: string): Promise<string | null> {
+  return span("db.billing_lookup", { "stockroom.lookup": kind }, () => lookupBillingOwner(env.HYPERDRIVE.connectionString, kind, id));
 }

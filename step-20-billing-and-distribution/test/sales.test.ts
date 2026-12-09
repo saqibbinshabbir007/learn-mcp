@@ -32,9 +32,10 @@ describe("the tool list", () => {
         "add_policy_document", "add_to_draft", "answer_business_question", "approve_report", "bulk_import_orders", "compare_designs", "create_order", "clear_draft", "describe_schema", "find_products", "generate_sales_report", "get_company_playbook", "get_company_settings", "get_import_status", "get_report_status", "list_audit_log", "list_recent_events",
         "get_order", "get_sales_kpis", "get_sales_summary", "invite_member", "list_company_members", "list_my_companies", "list_orders", "open_order_form",
         "remove_member", "search_sales_policy", "start_sales_report", "submit_draft", "update_company_playbook", "update_company_settings", "view_draft", "who_am_i",
+        "get_my_plan", "upgrade_plan",
       ].sort(),
     );
-    const writers = ["add_policy_document", "add_to_draft", "approve_report", "bulk_import_orders", "clear_draft", "create_order", "generate_sales_report", "invite_member", "remove_member", "start_sales_report", "submit_draft", "update_company_playbook", "update_company_settings"];
+    const writers = ["add_policy_document", "add_to_draft", "approve_report", "bulk_import_orders", "clear_draft", "create_order", "generate_sales_report", "invite_member", "remove_member", "start_sales_report", "submit_draft", "update_company_playbook", "update_company_settings", "upgrade_plan"];
     for (const tool of tools) expect(tool.annotations?.readOnlyHint, tool.name).toBe(!writers.includes(tool.name));
     const remove = tools.find((tool) => tool.name === "remove_member")!;
     expect(remove.annotations?.destructiveHint).toBe(true);
@@ -165,6 +166,7 @@ describe("the database", () => {
       "0014_report_tasks.sql",
       "0015_events.sql",
       "0016_audit_log.sql",
+      "0017_billing.sql",
     ]);
   });
 

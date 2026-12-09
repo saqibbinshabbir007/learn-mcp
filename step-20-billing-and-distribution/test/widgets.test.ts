@@ -50,7 +50,7 @@ describe("widget resources", () => {
 });
 
 describe("tools that show a widget", () => {
-  it("point list_orders, get_sales_summary, get_sales_kpis, open_order_form and the report tools at their widgets, and nothing else", async () => {
+  it("point list_orders, get_sales_summary, get_sales_kpis, open_order_form, get_my_plan and the report tools at their widgets, and nothing else", async () => {
     const tools = ((await mcp(own.token, "tools/list")).result?.tools ?? []) as Tool[];
     const linked = Object.fromEntries(tools.filter((t) => t._meta?.ui?.resourceUri).map((t) => [t.name, t._meta!.ui!.resourceUri]));
     expect(linked).toEqual({
@@ -60,6 +60,7 @@ describe("tools that show a widget", () => {
       open_order_form: WIDGETS.orderForm.uri,
       generate_sales_report: WIDGETS.taskStatus.uri,
       start_sales_report: WIDGETS.taskStatus.uri,
+      get_my_plan: WIDGETS.myPlan.uri,
     });
     // The older flat key carries the same URI, for hosts that still read it.
     for (const tool of tools.filter((t) => t._meta?.ui)) expect(tool._meta?.["ui/resourceUri"]).toBe(tool._meta?.ui?.resourceUri);

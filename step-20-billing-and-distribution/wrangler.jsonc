@@ -29,7 +29,14 @@
   "vars": {
     // The public origin. Tokens are issued for, and checked against, this URL plus /mcp.
     // npm run dev overrides it with http://localhost:8787 from .dev.vars.
-    "BETTER_AUTH_URL": "https://learn-mcp-step-20.saqibshabbir.workers.dev"
+    "BETTER_AUTH_URL": "https://learn-mcp-step-20.saqibshabbir.workers.dev",
+    // Step 20 billing. A company with no plan row is on DEFAULT_PLAN.
+    "DEFAULT_PLAN": "free",
+    // "false" hides plans, upgrade links and upgrade_plan, for a ChatGPT directory listing (DISTRIBUTION.md).
+    "SHOW_UPGRADES": "true",
+    // Stripe test-mode price IDs, printed by `npm run stripe:setup`. Not secrets.
+    "STRIPE_PRICE_TEAM": "price_SETUP_NEEDED",
+    "STRIPE_PRICE_BUSINESS": "price_SETUP_NEEDED"
   },
   "d1_databases": [
     // Auth data only: users, sessions, companies, members, OAuth clients and tokens.
@@ -72,10 +79,17 @@
   ],
   // Per-user state (step 11): one UserState object per user in a company, named
   // org:<orgId>:user:<userId>. SQLite-backed, the storage new classes should use.
+  // Step 20: one CompanyUsage object per company, named org:<orgId>, counting the plan's monthly units.
   "durable_objects": {
-    "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }]
+    "bindings": [
+      { "name": "USER_STATE", "class_name": "UserState" },
+      { "name": "COMPANY_USAGE", "class_name": "CompanyUsage" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["UserState"] },
+    { "tag": "v2", "new_sqlite_classes": ["CompanyUsage"] }
+  ],
   // Yearly sales reports (step 13): a durable Workflow in the same Worker as /mcp.
   "workflows": [{ "name": "learn-mcp-step-20-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
   // Bulk order imports (step 12). The step number in the names keeps later steps,
@@ -124,12 +138,19 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   // Secrets (`wrangler secret put`, and .dev.vars locally):
   // - BETTER_AUTH_SECRET signs sessions and tokens.
-  // - CONFIRMATION_SECRET seals destructive-tool confirmations (step 16); at least 32 bytes.
+  // - CONFIRMATION_SECRET seals destructive-tool confirmations (step 16) and upgrade links (step 20); at least 32 bytes.
+  // - STRIPE_SECRET_KEY (sk_test_ only; anything else is refused) and STRIPE_WEBHOOK_SECRET (whsec_) (step 20).
   // The Worker holds no database connection string; Hyperdrive holds them.,
   "env": {
     "staging": {
       "name": "learn-mcp-step-20-staging",
-      "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-20-staging.saqibshabbir.workers.dev" },
+      "vars": {
+        "BETTER_AUTH_URL": "https://learn-mcp-step-20-staging.saqibshabbir.workers.dev",
+        "DEFAULT_PLAN": "free",
+        "SHOW_UPGRADES": "true",
+        "STRIPE_PRICE_TEAM": "price_SETUP_NEEDED",
+        "STRIPE_PRICE_BUSINESS": "price_SETUP_NEEDED"
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -147,7 +168,12 @@
         { "binding": "HYPERDRIVE", "id": "00000000000000000000000000001020" },
         { "binding": "HYPERDRIVE_TENANT_ENTERPRISE", "id": "00000000000000000000000000002020" }
       ],
-      "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+      "durable_objects": {
+        "bindings": [
+          { "name": "USER_STATE", "class_name": "UserState" },
+          { "name": "COMPANY_USAGE", "class_name": "CompanyUsage" }
+        ]
+      },
       "workflows": [{ "name": "learn-mcp-step-20-staging-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
       "queues": {
         "producers": [

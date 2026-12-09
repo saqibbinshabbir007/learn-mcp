@@ -1,0 +1,89 @@
+# Step 20: Billing and Distribution
+
+Live MCP URL: https://learn-mcp-step-20.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status")
+
+## What I did
+
+- **Plans.** Three plans in Neon: Free (1,000 units a month), Team (10,000, $19) and Business (100,000, $79).
+  - Most tool calls cost 1 unit.
+  - Reports cost 20 units per month they cover, and imports 1 unit per 10 rows, because those make the Workflow, the queue and Neon do real work.
+  - `BILLING.md` has the costs behind the prices, and where each check happens.
+- **Usage, per company.** Counted in a new Durable Object, `CompanyUsage`, named `org:<orgId>` with the tenant helper. A wrapper checks it on every tool call, like the rate limit, so a new tool is metered by default.
+  - Only `get_my_plan`, `upgrade_plan`, `who_am_i` and `list_my_companies` are free, so a company at its limit can still see why and upgrade.
+  - At the limit, a tool returns a clear message: what happened, that nothing was done, when usage resets, and for an admin a signed upgrade link that opens Stripe outside the chat.
+- **Stripe, test mode only.** The client refuses any key that is not `sk_test_` or `rk_test_`.
+  - **`upgrade_plan`** (owners and admins) creates the Checkout session on the server and records it against the company in Neon. It then answers `input_required` with a URL-mode elicitation that opens Checkout. Clients without elicitation get the link instead.
+  - **Cards.** Card details are only ever typed on Stripe's page.
+- **The webhook** is the only thing that changes a plan. It:
+  - verifies Stripe's signature;
+  - finds the company through one narrow lookup;
+  - stores each event ID once;
+  - ignores events older than the last change.
+- **Costly actions.** A call that uses a fifth or more of the plan (a year-long report on Free is 240 of 1,000 units) asks first. It reuses the step 16 confirmation: a form-mode elicitation with a sealed requestState, or the two-call fallback. It says how much of the monthly limit it uses.
+- **Background work.** Reports and imports carry the plan they started on, and re-read the company's plan from Neon at each run-time check. A cancellation while a report waits for approval, or while import rows are queued, stops the work with a clear reason.
+- **Annotations.** Every tool now lists its title and all three hints as explicit booleans, because both directories check them.
+- **`DISTRIBUTION.md`** has:
+  - the completed checklist for both directories;
+  - a privacy policy and terms draft;
+  - the reviewer test account plan and the screenshots;
+  - what is still missing.
+- **The ChatGPT listing** is a second deployment with `SHOW_UPGRADES=false`. The limits stay. Plans, upgrade links and `upgrade_plan` go, because OpenAI's guidelines (section 5.1) do not allow a listed plugin to show plans or link to checkout.
+- **Tests.** 222 tests in 20 files pass. The new `test/billing.test.ts` proves the six billing cases:
+  1. a member's upgrade is refused (and so is an upgrade link minted before the demotion);
+  2. a webhook for company A's session cannot change company B's plan, even with B in the metadata and `client_reference_id`;
+  3. the same event twice changes the plan once;
+  4. an older event after a newer one is recorded but changes nothing;
+  5. twenty calls at once with five units left let exactly five through;
+  6. a cancellation stops a report waiting for approval, and a queued import, at their next check.
+
+  The tenant matrix now covers the three billing tables. A test also shows the webhook's lookup sees exactly one row and can write nothing.
+
+## One tool end to end: upgrade_plan
+
+1. An admin says "upgrade us to Team".
+2. The guard has already:
+   - verified the token, its audience and `stockroom:read`;
+   - resolved the company and role from the membership table;
+   - read the company's plan from KV or Neon.
+3. The scope check requires `stockroom:write`, because `upgrade_plan` is in `WRITE_TOOLS`.
+4. The tool refuses anyone who is not an owner or admin, and refuses a plan that is not bigger than the current one.
+5. It asks Stripe for a Checkout session for the Team price. No company or user ID goes to Stripe.
+6. It stores the session ID in `checkout_sessions` against the company, as the admin who started it.
+7. It returns `input_required` with a URL elicitation, so Claude opens Stripe's page in the browser.
+8. After payment, Stripe calls `/billing/stripe-webhook`. The webhook:
+   - checks the signature;
+   - looks the session up, sees our row and so learns the company;
+   - sets the tenant and applies the plan from our row in one transaction;
+   - clears the cached plan.
+9. The next call, `get_my_plan`, shows Team.
+
+## One tenant-isolation decision
+
+The webhook has no signed-in user, and forced row-level security hides every billing row. I did not give the connector role a way around that. Instead:
+
+- a second, read-only policy on `checkout_sessions` and `company_plans` shows a row only when `app.billing_lookup` equals that row's session ID or subscription ID;
+- `lookupBillingOwner` in `src/sales/db.ts` sets that, and returns only the company;
+- the change is then made through `forTenant` with that company, like any write.
+
+So the webhook can learn one company from one ID it was sent and verified, and nothing else. The company is never taken from Stripe metadata, which a client could set. Usage is counted in an object named from the verified company only, so one company's calls never count against another's.
+
+## Deploy status
+
+As in steps 14 to 19, the D1 ID is a placeholder because of the free plan's 10 D1 databases, and staging's Hyperdrive IDs are placeholders too. I created the KV namespaces and the eight queues for both environments.
+
+The Stripe values are not set yet: `.secrets.env` has no Stripe test key. After deploying:
+
+1. Run `npm run stripe:setup` and put the two price IDs in `wrangler.jsonc`.
+2. Add the webhook endpoint in the Stripe dashboard.
+3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with `wrangler secret put`.
+4. Take `claude.png` and `chatgpt.png`: a limit being reached, and `get_my_plan` after a test-mode upgrade with card 4242 4242 4242 4242.
+
+## Tested in Claude and ChatGPT
+
+(Added after deploying, from TEST-PLAN.md's step 20 section.)
+
+## Reflection
+
+- **What I learned:** billing is mostly about who is allowed to say the plan changed. The chat, the widget and the client never decide it; only a signed event from Stripe, matched to our own record, does.
+- **What was hard:** finding the company for a webhook that has no user, without opening a hole in row-level security. A read-only policy keyed on the one ID made the lookup exact, and the tests show it sees one row and can write nothing.
+- **What I will learn next on my own:** the Stripe customer portal for self-service cancellation, and metered billing that reports usage to Stripe instead of refusing calls.

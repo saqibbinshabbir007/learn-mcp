@@ -14,6 +14,7 @@
 //   run of the same step changes nothing.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from "cloudflare:workers";
 import { currentRole } from "../auth/identity";
+import { planEnded } from "../billing/runtime";
 import type { TenantContext } from "../tenant/context";
 import { resolvePlacement, tenantDb, type TenantDb } from "../tenant/router";
 import {
@@ -78,11 +79,17 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<WorkflowEnv, ReportP
         await this.end(db, orgId, runId, "refused", NOT_A_MEMBER);
         return { ok: false, orders: 0 };
       }
+      // Step 20: the plan it was started on must still be the company's.
+      const ended = await planEnded(this.env, orgId, params.plan);
+      if (ended) {
+        await this.cancel(db, orgId, runId, ended);
+        return { ok: false, orders: 0, ended };
+      }
       const orders = (await db.read((q) => q.query<{ orders: number }>(REPORT_SQL.COUNT_ORDERS_SQL, [orgId, range.from, dayAfter(range.to)]))).rows[0]!.orders;
       await db.write((q) => q.query(REPORT_SQL.SET_STAGE_SQL, [orgId, runId, `reading ${orders} orders`]));
       return { ok: true, orders };
     });
-    if (!start.ok) return { status: "refused", reason: NOT_A_MEMBER };
+    if (!start.ok) return "ended" in start && start.ended ? { status: "cancelled", reason: start.ended } : { status: "refused", reason: NOT_A_MEMBER };
 
     // A range longer than a year: ask the user to confirm the size before reading it (the task's input_required).
     if (daysBetween(range.from, range.to) > CONFIRM_ABOVE_DAYS && !params.confirmed) {
@@ -113,6 +120,8 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<WorkflowEnv, ReportP
         // Authority at run time: they may have been removed while the run waited.
         if (!(await currentRole(this.env.DB, userId, orgId))) return this.cancel(db, orgId, runId, `${NOT_A_MEMBER} The report was cancelled while it waited for confirmation.`);
         if (!answer.confirmed) return this.cancel(db, orgId, runId, "The user chose not to build a report this large.");
+        const ended = await planEnded(this.env, orgId, params.plan);
+        if (ended) return this.cancel(db, orgId, runId, ended);
         await db.write((q) => q.query(REPORT_SQL.ANSWERED_SQL, [orgId, runId]));
         return null;
       });
@@ -151,9 +160,15 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<WorkflowEnv, ReportP
         await this.end(db, orgId, runId, "refused", NOT_A_MEMBER);
         return false;
       }
+      const ended = await planEnded(this.env, orgId, params.plan);
+      if (ended) {
+        await this.cancel(db, orgId, runId, ended);
+        return ended;
+      }
       await db.write((q) => q.query(REPORT_SQL.SAVE_SUMMARY_SQL, [orgId, runId, JSON.stringify(summary)]));
       return true;
     });
+    if (typeof saved === "string") return { status: "cancelled", reason: saved };
     if (!saved) return { status: "refused", reason: NOT_A_MEMBER };
 
     // The instance waits here, using no CPU, until approve_report sends the event or the timeout passes.
@@ -178,6 +193,9 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<WorkflowEnv, ReportP
       if (!(await currentRole(this.env.DB, userId, orgId))) {
         return this.end(db, orgId, runId, "refused", `${NOT_A_MEMBER} So it was not published.`);
       }
+      // Step 20: a subscription cancelled while the report waited for approval stops it here.
+      const ended = await planEnded(this.env, orgId, params.plan);
+      if (ended) return this.cancel(db, orgId, runId, ended);
       await db.write((q) => q.query(REPORT_SQL.PUBLISH_SQL, [orgId, runId, approval.approver_id]));
       console.log(JSON.stringify({ event: "report_published", orgId, runId, requestId: approval.request_id }));
       return { status: "published" };
