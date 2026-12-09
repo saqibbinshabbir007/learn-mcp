@@ -64,7 +64,7 @@ async function stagingTools(): Promise<Tool[]> {
   const response = await fetch(serverUrl!, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/list" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } } }),
   });
   if (!response.ok) throw new Error(`tools/list on the staging server returned ${response.status}`);
   const text = await response.text();
