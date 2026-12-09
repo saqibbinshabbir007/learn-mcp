@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `npm run dev`. Never commit .dev.vars.
+# Generate a secret with: node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
+BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters
+BETTER_AUTH_URL=http://localhost:8787
+# A Neon dev branch, connecting as the read-only stockroom_reader role
+# (scripts/create-reader-role.ts). Never the owner role.
+DATABASE_URL=postgresql://stockroom_reader:password@ep-example-dev.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
