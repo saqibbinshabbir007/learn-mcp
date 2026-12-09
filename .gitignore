@@ -17,3 +17,6 @@ coverage/
 
 # OS and editor clutter
 .DS_Store
+
+# Built widget bundles (npm run build:widgets)
+widgets.generated.ts

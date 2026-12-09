@@ -1,0 +1,67 @@
+import { exports } from "cloudflare:workers";
+import { expect } from "vitest";
+
+const PROTOCOL_VERSION = "2026-07-28";
+
+export type ToolReply = {
+  id: number;
+  result?: {
+    isError?: boolean;
+    content?: { type: string; text: string }[];
+    // any: the tests read several different result shapes from the same field.
+    structuredContent?: Record<string, any>;
+    tools?: { name: string; annotations?: Record<string, boolean> }[];
+    resources?: { uri: string; name: string; title?: string }[];
+    resourceTemplates?: { uriTemplate: string }[];
+    contents?: { uri: string; mimeType?: string; text: string }[];
+    prompts?: { name: string; arguments?: { name: string; required?: boolean }[] }[];
+    messages?: { role: string; content: { type: string; text: string } }[];
+  };
+  error?: { code: number; message: string };
+};
+
+let nextId = 1;
+
+/** Sends one JSON-RPC request to /mcp the way a 2026-07-28 client does. */
+export async function mcpRaw(token: string | null, method: string, params: Record<string, unknown> = {}): Promise<Response> {
+  const id = nextId++;
+  return exports.default.fetch("http://localhost:8787/mcp", {
+    method: "POST",
+    headers: {
+      host: "localhost:8787",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": PROTOCOL_VERSION,
+      "mcp-method": method,
+      // 2026-07-28 clients repeat the target in a header: the tool or prompt name, or the resource URI.
+      ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+      ...(typeof params.uri === "string" ? { "mcp-name": params.uri } : {}),
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    }),
+  });
+}
+
+/** Sends one request with a token and returns the parsed JSON-RPC reply. */
+export async function mcp(token: string, method: string, params: Record<string, unknown> = {}): Promise<ToolReply> {
+  const response = await mcpRaw(token, method, params);
+  expect(response.status, await response.clone().text()).toBe(200);
+  const raw = await response.text();
+  const json = raw.startsWith("{") ? raw : raw.replace(/^[\s\S]*?data: /, "");
+  return JSON.parse(json) as ToolReply;
+}
+
+export const call = (token: string, name: string, args: Record<string, unknown> = {}) =>
+  mcp(token, "tools/call", { name, arguments: args });
+
