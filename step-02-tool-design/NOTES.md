@@ -45,6 +45,11 @@ npm run deploy
 
 The tests cover the four tools' annotations, a full create, read, list and delete cycle, the account filter with paging, invalid input and unknown IDs, and 20 concurrent creates that each get their own note back.
 
+## Tested in Claude and ChatGPT
+
+- **Claude (claude.ai):** custom connector with the URL above. Claude saved a Karachi Foods note with `create_note` and read it back with `list_notes` (`claude.png`).
+- **ChatGPT:** custom MCP server in Settings, Plugins, no authentication. I asked it to log a Lahore Traders visit with a follow-up date and then show that account's notes. It called `create_note` and then `list_notes` with the account filter (`chatgpt.png`).
+
 ## Reflection
 
 - Learned: the model never sees my code, only names, descriptions and schemas, so writing those well is the real interface design.
