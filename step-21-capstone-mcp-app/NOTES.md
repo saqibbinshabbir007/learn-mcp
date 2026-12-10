@@ -210,7 +210,7 @@ What the tests already prove for every prompt's tool, without a model: the right
 | One stock location per company | Several shops or warehouses need a location column on the ledger; not built yet. |
 | One currency per company | Prices are in the company's currency; no conversion. |
 | At most 25 lines per order, 20 writes and 120 reads a minute per user | Clear messages say what to do. |
-| No Stripe test key yet | `upgrade_plan` cannot open Checkout until `npm run stripe:setup` runs; see "Deploy status". |
+| Stripe is in test mode only | Checkout takes test cards; a real client needs live keys and a live webhook endpoint. |
 
 ## Demo script (three minutes)
 
@@ -280,7 +280,7 @@ Staging (`learn-mcp-step-21-staging`) has a second, separate set: Neon branch `s
 
 **Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL, on production and staging.
 
-**Stripe is not connected yet.** `.secrets.env` has no Stripe test key, so `upgrade_plan` cannot open a Checkout page until I run `npm run stripe:setup`, put the price IDs in `wrangler.jsonc` and set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Everything else works without it.
+**Stripe is connected in test mode.** `npm run stripe:setup` created the Team and Business prices in my Stripe sandbox, their IDs are in `wrangler.jsonc`, and production and staging each have their own webhook endpoint and signing secret. I checked each endpoint live: no signature gets 400, a correct signature gets 200.
 
 ## Tested in Claude and ChatGPT
 

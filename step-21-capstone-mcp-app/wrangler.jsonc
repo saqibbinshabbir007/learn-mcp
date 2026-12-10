@@ -33,8 +33,8 @@
     // "false" hides plans, upgrade links and upgrade_plan, for a ChatGPT directory listing (DISTRIBUTION.md).
     "SHOW_UPGRADES": "true",
     // Stripe test-mode price IDs, printed by `npm run stripe:setup`. Not secrets.
-    "STRIPE_PRICE_TEAM": "price_SETUP_NEEDED",
-    "STRIPE_PRICE_BUSINESS": "price_SETUP_NEEDED"
+    "STRIPE_PRICE_TEAM": "price_1UlBT78tBImrOsAA4gGkdpqq",
+    "STRIPE_PRICE_BUSINESS": "price_1UlBT88tBImrOsAApmDd7PLs"
   },
   "d1_databases": [
     // Auth data only: users, sessions, companies, members, OAuth clients and tokens.
@@ -89,8 +89,8 @@
         "BETTER_AUTH_URL": "https://learn-mcp-step-21-staging.saqib-shabbir.workers.dev",
         "DEFAULT_PLAN": "free",
         "SHOW_UPGRADES": "true",
-        "STRIPE_PRICE_TEAM": "price_SETUP_NEEDED",
-        "STRIPE_PRICE_BUSINESS": "price_SETUP_NEEDED"
+        "STRIPE_PRICE_TEAM": "price_1UlBT78tBImrOsAA4gGkdpqq",
+        "STRIPE_PRICE_BUSINESS": "price_1UlBT88tBImrOsAApmDd7PLs"
       },
       "d1_databases": [
         {

@@ -82,12 +82,9 @@ Staging (`learn-mcp-step-20-staging`) has a second, separate set: Neon branch `s
 
 **Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL, on production and staging.
 
-**Stripe is not connected yet.** `.secrets.env` has no Stripe test key, so the two price IDs in `wrangler.jsonc` are still placeholders. Once I have a test key:
+**Stripe is connected in test mode.** `npm run stripe:setup` created the Team and Business prices in my Stripe sandbox, and their IDs are in `wrangler.jsonc` for both environments. Each environment has its own webhook endpoint at `/billing/stripe-webhook`, and so its own signing secret, set with `wrangler secret` together with `STRIPE_SECRET_KEY`. I checked each endpoint live: a request with no signature gets 400, and one signed with that endpoint's secret gets 200.
 
-1. Run `npm run stripe:setup` and put the two price IDs in `wrangler.jsonc` for both environments.
-2. Add a webhook endpoint per environment at `/billing/stripe-webhook`.
-3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with `wrangler secret put`.
-4. Take `claude.png` and `chatgpt.png`: a limit being reached, and `get_my_plan` after a test-mode upgrade with card 4242 4242 4242 4242.
+Next, after my first sign-in, I take `claude.png` and `chatgpt.png`: a limit being reached, and `get_my_plan` after a test-mode upgrade with card 4242 4242 4242 4242.
 
 ## Tested in Claude and ChatGPT
 
