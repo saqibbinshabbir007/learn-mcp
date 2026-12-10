@@ -85,7 +85,10 @@ export function registerBillingTools(server: McpServer, ctx: TenantContext, deps
         content: [
           {
             type: "text",
-            text: `The company is on the ${plan.name} plan${status}: ${used} of ${plan.monthly_units} units used this month, ${remaining} left, resetting on ${resetsOn()}.${next}`,
+            // The plan list goes in the text too: some clients show the model only the text, not structuredContent.
+            text:
+              `The company is on the ${plan.name} plan${status}: ${used} of ${plan.monthly_units} units used this month, ${remaining} left, resetting on ${resetsOn()}. ` +
+              `Plans: ${plans.map((p) => `${p.name}, ${p.monthly_units} units a month, ${p.price_usd_cents === 0 ? "free" : `$${p.price_usd_cents / 100} a month`}`).join("; ")}.${next}`,
           },
         ],
         structuredContent: {
