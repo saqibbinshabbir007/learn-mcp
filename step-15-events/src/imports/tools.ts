@@ -133,7 +133,15 @@ export function registerImportTools(server: McpServer, ctx: TenantContext, db: T
             : status.finished
               ? "finished"
               : `running, ${status.rows_pending} row(s) pending; check again in a few seconds`;
-        const more = status.rows_failed > status.failed_rows.length ? ` The first ${status.failed_rows.length} failures are listed; the rest are grouped by reason.` : "";
+        // The reasons go in the text too: some clients show the model only the text, not structuredContent.
+        const failures = status.failed_rows.map((r) => `row ${r.row}: ${r.error}`).join("; ");
+        const grouped = status.failure_summary.map((s) => `${s.reason} (${s.rows})`).join("; ");
+        const more =
+          status.rows_failed > status.failed_rows.length
+            ? ` The first ${status.failed_rows.length} failures: ${failures}. All failures by reason: ${grouped}.`
+            : failures
+              ? ` Failed rows: ${failures}.`
+              : "";
         return {
           content: [{ type: "text", text: `Import ${status.import_id}: ${state}. ${status.rows_done} done, ${status.rows_failed} failed of ${status.total_rows}.${more}` }],
           structuredContent: status,
