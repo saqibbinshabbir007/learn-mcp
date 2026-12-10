@@ -1,6 +1,6 @@
 # Step 15: Events
 
-Live MCP URL: https://learn-mcp-step-15.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status" below)
+Live MCP URL: https://learn-mcp-step-15.saqib-shabbir.workers.dev/mcp
 
 Defence video: (link added after recording; step 15 is a milestone)
 
@@ -109,12 +109,18 @@ I will record what each client actually did after testing.
 
 ## Deploy status
 
-The Cloudflare account has reached the Workers Free plan's limit of 10 D1 databases, as in step 14. So `wrangler.jsonc` has a placeholder D1 ID until the owner picks one of the options in `docs/costs-and-cleanup.md`. The step's own resources are created:
+Deployed on 10 December 2026 to my second Cloudflare account, subdomain `saqib-shabbir`. My first account had reached the Workers Free plan's 10 D1 databases and 10 Hyperdrive configs, and steps 14 to 21 need 12 more D1 databases and 22 more Hyperdrive configs. `docs/costs-and-cleanup.md` allows a second account and Workers Paid, so steps 1 to 13 stay live on the first account, and I moved the second account to Workers Paid ($5 a month) so all of steps 14 to 21 fit on it. I set an email alert at $7 on Workers and on Durable Objects, without blocking usage, so the servers stay up while they are graded.
 
-- KV `learn-mcp-step-15-cache`;
-- queues `learn-mcp-step-15-order-imports` and `learn-mcp-step-15-events`, each with its `-dlq`.
+The step has its own resources, none shared with another step:
 
-Like steps 12 to 14, it shares step 11's Neon branch and Hyperdrive because of the Hyperdrive limit. Migration 0015 only adds tables and a column, so earlier steps keep working.
+- Neon branch `step-15` in `learn-mcp-steps-14-plus`, and `step-15` in `learn-mcp-tenant-enterprise-2` for the enterprise company, both built from this step's migrations;
+- Hyperdrive configs `learn-mcp-step-15` and `learn-mcp-step-15-tenant-enterprise`, query caching off, connecting as `stockroom_app` (no BYPASSRLS);
+- D1 `learn-mcp-step-15-auth` with the auth migrations, and KV `learn-mcp-step-15-cache`, plus the step's queues and their dead-letter queues;
+- fresh `BETTER_AUTH_SECRET` (32 random bytes each), set with `wrangler secret`.
+
+**Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL.
+
+This also ends the sharing I describe above: before this deploy, steps 12 and later pointed at step 11's Neon branch and Hyperdrive config.
 
 ## Tests
 

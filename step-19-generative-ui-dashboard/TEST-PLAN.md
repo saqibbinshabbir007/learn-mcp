@@ -1,6 +1,6 @@
 # Cross-client test plan
 
-Run against **production** (`https://learn-mcp-step-19.saqibshabbir.workers.dev/mcp`) after each release, and against staging for the tools a release changes. Use two test accounts: **Admin**, the admin of the test company with the demo data, and **Member**, a member of the same company. A third account, **Outsider**, is the admin of a different company.
+Run against **production** (`https://learn-mcp-step-19.saqib-shabbir.workers.dev/mcp`) after each release, and against staging for the tools a release changes. Use two test accounts: **Admin**, the admin of the test company with the demo data, and **Member**, a member of the same company. A third account, **Outsider**, is the admin of a different company.
 
 In each client, start a new chat with only the Stockroom connector on. Write **P** (pass), **F** (fail, with a note) or **n/a** in each client's column.
 

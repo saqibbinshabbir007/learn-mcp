@@ -7,7 +7,7 @@ import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 export interface AuthSettings {
   /** The auth database: a D1 binding in the Worker, an in-memory SQLite file for the CLI. */
   database: D1Database | object;
-  /** The Worker's public origin, for example https://learn-mcp-step-14.saqibshabbir.workers.dev */
+  /** The Worker's public origin, for example https://learn-mcp-step-14.saqib-shabbir.workers.dev */
   baseURL: string;
   /** Signs sessions and the OAuth query. At least 32 random characters, kept as a Wrangler secret. */
   secret: string;

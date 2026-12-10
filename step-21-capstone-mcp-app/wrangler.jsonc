@@ -27,7 +27,7 @@
   "vars": {
     // The public origin. Tokens are issued for, and checked against, this URL plus /mcp.
     // npm run dev overrides it with http://localhost:8787 from .dev.vars.
-    "BETTER_AUTH_URL": "https://learn-mcp-step-21.saqibshabbir.workers.dev",
+    "BETTER_AUTH_URL": "https://learn-mcp-step-21.saqib-shabbir.workers.dev",
     // Self-serve billing (the step 20 extra). A company with no plan row is on DEFAULT_PLAN.
     "DEFAULT_PLAN": "free",
     // "false" hides plans, upgrade links and upgrade_plan, for a ChatGPT directory listing (DISTRIBUTION.md).
@@ -41,17 +41,15 @@
     {
       "binding": "DB",
       "database_name": "learn-mcp-step-21-auth",
-      // NOT CREATED YET: the account has the free plan's 10 D1 databases. Replace this
-      // placeholder with learn-mcp-step-21-auth's ID once one of the options in
-      // docs/costs-and-cleanup.md is chosen; deploying before that fails on purpose.
-      "database_id": "00000000-0000-4000-8000-000000000021",
+      // On the second Cloudflare account (subdomain saqib-shabbir): see NOTES.md, Deploy status.
+      "database_id": "67d77bb8-66d2-473c-bfae-99d44b6009c3",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     // Caches only, every key starting with org:<orgId>: (tenantKey): a company's
     // settings, plan and where its data lives. Never the source of truth.
-    { "binding": "CACHE", "id": "6b831ec093f84fd4a0a7fc87e951b955" }
+    { "binding": "CACHE", "id": "16d186faf067444293ab9dc139d1f790" }
   ],
   "hyperdrive": [
     // Query caching is off on every config: a cache keyed on the SQL text and
@@ -59,11 +57,9 @@
     // rows another company's identical query returned.
     // Local dev and tests use CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING>.
     {
-      // Stockroom Inventory's own Neon project (stockroom-inventory, main branch), as
-      // stockroom_app (no BYPASSRLS). NOT CREATED YET: the account has the free plan's
-      // 10 Hyperdrive configs. Replace this placeholder once one is free.
+      // Stockroom Inventory's own database: Neon project learn-mcp-steps-staging, branch step-21, as stockroom_app (no BYPASSRLS).
       "binding": "HYPERDRIVE",
-      "id": "00000000000000000000000000000021"
+      "id": "ffd729113aeb40708267337ee4ea0c86"
     }
   ],
   // Per-user state: one UserState object per user in a company, named
@@ -90,7 +86,7 @@
     "staging": {
       "name": "learn-mcp-step-21-staging",
       "vars": {
-        "BETTER_AUTH_URL": "https://learn-mcp-step-21-staging.saqibshabbir.workers.dev",
+        "BETTER_AUTH_URL": "https://learn-mcp-step-21-staging.saqib-shabbir.workers.dev",
         "DEFAULT_PLAN": "free",
         "SHOW_UPGRADES": "true",
         "STRIPE_PRICE_TEAM": "price_SETUP_NEEDED",
@@ -100,15 +96,15 @@
         {
           "binding": "DB",
           "database_name": "learn-mcp-step-21-staging-auth",
-          // NOT CREATED YET, for the same reason as production's: the D1 limit.
-          "database_id": "00000000-0000-4000-8000-000000001021",
+          // Staging's own D1 database, on the same second account.
+          "database_id": "fa32088d-ed5d-4d7b-b3f5-fe018b8c602f",
           "migrations_dir": "migrations"
         }
       ],
-      "kv_namespaces": [{ "binding": "CACHE", "id": "bd271457f8a04c1dbd11d3b7f25474b2" }],
+      "kv_namespaces": [{ "binding": "CACHE", "id": "b9de26d5d478486a865bf76c59f1f440" }],
       "hyperdrive": [
-        // Staging's own Neon branch (staging), never production's. A placeholder for the same Hyperdrive limit.
-        { "binding": "HYPERDRIVE", "id": "00000000000000000000000000001021" }
+        // Staging's own Neon branch (step-21-staging in learn-mcp-steps-staging), never production's.
+        { "binding": "HYPERDRIVE", "id": "138e69939b2e4328b665667e832425b4" }
       ],
       "durable_objects": {
         "bindings": [

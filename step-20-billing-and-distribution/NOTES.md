@@ -1,6 +1,6 @@
 # Step 20: Billing and Distribution
 
-Live MCP URL: https://learn-mcp-step-20.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status")
+Live MCP URL: https://learn-mcp-step-20.saqib-shabbir.workers.dev/mcp
 
 ## What I did
 
@@ -69,12 +69,23 @@ So the webhook can learn one company from one ID it was sent and verified, and n
 
 ## Deploy status
 
-As in steps 14 to 19, the D1 ID is a placeholder because of the free plan's 10 D1 databases, and staging's Hyperdrive IDs are placeholders too. I created the KV namespaces and the eight queues for both environments.
+Deployed on 10 December 2026 to my second Cloudflare account, subdomain `saqib-shabbir`. My first account had reached the Workers Free plan's 10 D1 databases and 10 Hyperdrive configs, and steps 14 to 21 need 12 more D1 databases and 22 more Hyperdrive configs. `docs/costs-and-cleanup.md` allows a second account and Workers Paid, so steps 1 to 13 stay live on the first account, and I moved the second account to Workers Paid ($5 a month) so all of steps 14 to 21 fit on it. I set an email alert at $7 on Workers and on Durable Objects, without blocking usage, so the servers stay up while they are graded.
 
-The Stripe values are not set yet: `.secrets.env` has no Stripe test key. After deploying:
+The step has its own resources, none shared with another step:
 
-1. Run `npm run stripe:setup` and put the two price IDs in `wrangler.jsonc`.
-2. Add the webhook endpoint in the Stripe dashboard.
+- Neon branch `step-20` in `learn-mcp-steps-14-plus`, and `step-20` in `learn-mcp-tenant-enterprise-2` for the enterprise company, both built from this step's migrations;
+- Hyperdrive configs `learn-mcp-step-20` and `learn-mcp-step-20-tenant-enterprise`, query caching off, connecting as `stockroom_app` (no BYPASSRLS);
+- D1 `learn-mcp-step-20-auth` with the auth migrations, and KV `learn-mcp-step-20-cache`, plus the step's queues and their dead-letter queues;
+- fresh `BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET` (32 random bytes each), set with `wrangler secret`.
+
+Staging (`learn-mcp-step-20-staging`) has a second, separate set: Neon branch `step-20-staging` in `learn-mcp-steps-staging` and in `learn-mcp-tenant-enterprise-3`, its own Hyperdrive, D1 `learn-mcp-step-20-staging-auth`, KV, queues, Workflow and secrets.
+
+**Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL, on production and staging.
+
+**Stripe is not connected yet.** `.secrets.env` has no Stripe test key, so the two price IDs in `wrangler.jsonc` are still placeholders. Once I have a test key:
+
+1. Run `npm run stripe:setup` and put the two price IDs in `wrangler.jsonc` for both environments.
+2. Add a webhook endpoint per environment at `/billing/stripe-webhook`.
 3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with `wrangler secret put`.
 4. Take `claude.png` and `chatgpt.png`: a limit being reached, and `get_my_plan` after a test-mode upgrade with card 4242 4242 4242 4242.
 

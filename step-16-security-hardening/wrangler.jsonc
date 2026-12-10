@@ -14,17 +14,15 @@
   "vars": {
     // The public origin. Tokens are issued for, and checked against, this URL plus /mcp.
     // npm run dev overrides it with http://localhost:8787 from .dev.vars.
-    "BETTER_AUTH_URL": "https://learn-mcp-step-16.saqibshabbir.workers.dev"
+    "BETTER_AUTH_URL": "https://learn-mcp-step-16.saqib-shabbir.workers.dev"
   },
   "d1_databases": [
     // Auth data only: users, sessions, companies, members, OAuth clients and tokens.
     {
       "binding": "DB",
       "database_name": "learn-mcp-step-16-auth",
-      // NOT CREATED YET: the account has the free plan's 10 D1 databases. Replace this
-      // placeholder with learn-mcp-step-16-auth's ID once one of the options in
-      // docs/costs-and-cleanup.md is chosen; deploying before that fails on purpose.
-      "database_id": "00000000-0000-4000-8000-000000000016",
+      // On the second Cloudflare account (subdomain saqib-shabbir): see NOTES.md, Deploy status.
+      "database_id": "4f62ef64-9139-4b88-a734-9869f452d8b9",
       "migrations_dir": "migrations"
     }
   ],
@@ -33,7 +31,7 @@
   "kv_namespaces": [
     // Caches only, every key starting with org:<orgId>: (tenantKey): a company's
     // settings and where its data lives. Never the source of truth.
-    { "binding": "CACHE", "id": "b336296d4f77428ebfe5c238e335c216" }
+    { "binding": "CACHE", "id": "341161e76e7c41398a0ee0a0e4c62e5d" }
   ],
   "hyperdrive": [
     // Query caching is off on every config: a cache keyed on the SQL text and
@@ -41,18 +39,15 @@
     // rows another company's identical query returned.
     // Local dev and tests use CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING>.
     {
-      // The shared database: Neon step-11 branch, as stockroom_app (no BYPASSRLS). The account's
-      // limit of 10 Hyperdrive configs is reached, so steps 12 and later reuse step 11's config; its
-      // migrations only add tables and columns, so step 11 keeps working on the same branch.
+      // The shared database: Neon project learn-mcp-steps-14-plus, branch step-16, as stockroom_app (no BYPASSRLS).
       "binding": "HYPERDRIVE",
-      "id": "9c9a810434e0463d80882ac35196ed6f"
+      "id": "17103081b9264f13a76f01095d2de710"
     },
     {
-      // The enterprise tier's own Neon project (learn-mcp-tenant-enterprise). Step 11 shares step 10's
-      // enterprise branch and Hyperdrive: the account's limit of 10 Hyperdrive configs is reached.
+      // The enterprise tier's own Neon project (learn-mcp-tenant-enterprise-2), branch step-16.
       // used only for companies whose tenants row names this binding.
       "binding": "HYPERDRIVE_TENANT_ENTERPRISE",
-      "id": "aa5d7da4124b4d0f8ebb7c455f9233c6"
+      "id": "880d67f6c43d4fafb2d17ca312a09a42"
     }
   ],
   // Per-user state (step 11): one UserState object per user in a company, named

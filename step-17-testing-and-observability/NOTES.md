@@ -1,6 +1,6 @@
 # Step 17: Testing and Observability
 
-Live MCP URL: https://learn-mcp-step-17.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status" below)
+Live MCP URL: https://learn-mcp-step-17.saqib-shabbir.workers.dev/mcp
 
 ## What I did
 
@@ -93,14 +93,21 @@ Log lines and span attributes carry `orgId`, but never record text, emails or ar
 
 ## Deploy status
 
-As in steps 14 to 16, the account is at the free plan's 10 D1 databases. So `wrangler.jsonc` has a placeholder D1 ID until I pick an option from `docs/costs-and-cleanup.md`. The step's own resources are created:
+Deployed on 10 December 2026 to my second Cloudflare account, subdomain `saqib-shabbir`. My first account had reached the Workers Free plan's 10 D1 databases and 10 Hyperdrive configs, and steps 14 to 21 need 12 more D1 databases and 22 more Hyperdrive configs. `docs/costs-and-cleanup.md` allows a second account and Workers Paid, so steps 1 to 13 stay live on the first account, and I moved the second account to Workers Paid ($5 a month) so all of steps 14 to 21 fit on it. I set an email alert at $7 on Workers and on Durable Objects, without blocking usage, so the servers stay up while they are graded.
 
-- KV `learn-mcp-step-17-cache`;
-- queues `learn-mcp-step-17-order-imports` and `learn-mcp-step-17-events`, each with its `-dlq`.
+The step has its own resources, none shared with another step:
 
-After deploying I will:
+- Neon branch `step-17` in `learn-mcp-steps-14-plus`, and `step-17` in `learn-mcp-tenant-enterprise-2` for the enterprise company, both built from this step's migrations;
+- Hyperdrive configs `learn-mcp-step-17` and `learn-mcp-step-17-tenant-enterprise`, query caching off, connecting as `stockroom_app` (no BYPASSRLS);
+- D1 `learn-mcp-step-17-auth` with the auth migrations, and KV `learn-mcp-step-17-cache`, plus the step's queues and their dead-letter queues;
+- fresh `BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET` (32 random bytes each), set with `wrangler secret`.
 
-- run `wrangler secret put BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET`;
+**Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL.
+
+This also ends the sharing I describe above: before this deploy, steps 12 and later pointed at step 11's Neon branch and Hyperdrive config.
+
+After the first sign-in I will:
+
 - trigger calls from Claude and ChatGPT;
 - take the screenshots of passing CI, the eval results and a trace of a tool call in the dashboard.
 

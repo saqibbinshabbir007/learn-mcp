@@ -1,6 +1,6 @@
 # Step 16: Security Hardening for MCP Servers
 
-Live MCP URL: https://learn-mcp-step-16.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status" below)
+Live MCP URL: https://learn-mcp-step-16.saqib-shabbir.workers.dev/mcp
 
 ## What I did
 
@@ -59,16 +59,18 @@ The cron relay runs as its own service identity with the least it needs.
 
 ## Deploy status
 
-As in steps 14 and 15, the account is at the free plan's 10 D1 databases. So `wrangler.jsonc` has a placeholder D1 ID until the owner picks an option from `docs/costs-and-cleanup.md`. The step's own resources are created:
+Deployed on 10 December 2026 to my second Cloudflare account, subdomain `saqib-shabbir`. My first account had reached the Workers Free plan's 10 D1 databases and 10 Hyperdrive configs, and steps 14 to 21 need 12 more D1 databases and 22 more Hyperdrive configs. `docs/costs-and-cleanup.md` allows a second account and Workers Paid, so steps 1 to 13 stay live on the first account, and I moved the second account to Workers Paid ($5 a month) so all of steps 14 to 21 fit on it. I set an email alert at $7 on Workers and on Durable Objects, without blocking usage, so the servers stay up while they are graded.
 
-- KV `learn-mcp-step-16-cache`;
-- queues `learn-mcp-step-16-order-imports` and `learn-mcp-step-16-events`, each with its `-dlq`.
+The step has its own resources, none shared with another step:
 
-Before the first deploy:
+- Neon branch `step-16` in `learn-mcp-steps-14-plus`, and `step-16` in `learn-mcp-tenant-enterprise-2` for the enterprise company, both built from this step's migrations;
+- Hyperdrive configs `learn-mcp-step-16` and `learn-mcp-step-16-tenant-enterprise`, query caching off, connecting as `stockroom_app` (no BYPASSRLS);
+- D1 `learn-mcp-step-16-auth` with the auth migrations, and KV `learn-mcp-step-16-cache`, plus the step's queues and their dead-letter queues;
+- fresh `BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET` (32 random bytes each), set with `wrangler secret`.
 
-1. `wrangler secret put BETTER_AUTH_SECRET`
-2. `wrangler secret put CONFIRMATION_SECRET`
-3. `npm run db:migrate` for migration 0016
+**Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL.
+
+This also ends the sharing I describe above: before this deploy, steps 12 and later pointed at step 11's Neon branch and Hyperdrive config.
 
 ## Manual check in Claude and ChatGPT
 

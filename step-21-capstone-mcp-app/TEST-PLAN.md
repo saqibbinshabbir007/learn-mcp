@@ -1,6 +1,6 @@
 # Cross-client test plan
 
-Run against **production** (`https://learn-mcp-step-21.saqibshabbir.workers.dev/mcp`) after each release, and against staging for the tools a release changes. Use three test accounts:
+Run against **production** (`https://learn-mcp-step-21.saqib-shabbir.workers.dev/mcp`) after each release, and against staging for the tools a release changes. Use three test accounts:
 
 - **Manager**, the owner of the test company, seeded with the demo stockroom (`npm run db:seed`);
 - **Staff**, a member of the same company;

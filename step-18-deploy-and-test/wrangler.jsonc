@@ -29,17 +29,15 @@
   "vars": {
     // The public origin. Tokens are issued for, and checked against, this URL plus /mcp.
     // npm run dev overrides it with http://localhost:8787 from .dev.vars.
-    "BETTER_AUTH_URL": "https://learn-mcp-step-18.saqibshabbir.workers.dev"
+    "BETTER_AUTH_URL": "https://learn-mcp-step-18.saqib-shabbir.workers.dev"
   },
   "d1_databases": [
     // Auth data only: users, sessions, companies, members, OAuth clients and tokens.
     {
       "binding": "DB",
       "database_name": "learn-mcp-step-18-auth",
-      // NOT CREATED YET: the account has the free plan's 10 D1 databases. Replace this
-      // placeholder with learn-mcp-step-18-auth's ID once one of the options in
-      // docs/costs-and-cleanup.md is chosen; deploying before that fails on purpose.
-      "database_id": "00000000-0000-4000-8000-000000000018",
+      // On the second Cloudflare account (subdomain saqib-shabbir): see NOTES.md, Deploy status.
+      "database_id": "d35b3113-3fdc-4f7d-b20c-9386a0dd4c1a",
       "migrations_dir": "migrations"
     }
   ],
@@ -48,7 +46,7 @@
   "kv_namespaces": [
     // Caches only, every key starting with org:<orgId>: (tenantKey): a company's
     // settings and where its data lives. Never the source of truth.
-    { "binding": "CACHE", "id": "ab0bbe978abe432eb35df5395bec68fd" }
+    { "binding": "CACHE", "id": "1038915e6117428291e054396b9ed36a" }
   ],
   "hyperdrive": [
     // Query caching is off on every config: a cache keyed on the SQL text and
@@ -56,18 +54,15 @@
     // rows another company's identical query returned.
     // Local dev and tests use CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING>.
     {
-      // The shared database: Neon step-11 branch, as stockroom_app (no BYPASSRLS). The account's
-      // limit of 10 Hyperdrive configs is reached, so steps 12 and later reuse step 11's config; its
-      // migrations only add tables and columns, so step 11 keeps working on the same branch.
+      // The shared database: Neon project learn-mcp-steps-14-plus, branch step-18, as stockroom_app (no BYPASSRLS).
       "binding": "HYPERDRIVE",
-      "id": "9c9a810434e0463d80882ac35196ed6f"
+      "id": "e52b17874e0c4ee48ccb20a0ca7cbdd2"
     },
     {
-      // The enterprise tier's own Neon project (learn-mcp-tenant-enterprise). Step 11 shares step 10's
-      // enterprise branch and Hyperdrive: the account's limit of 10 Hyperdrive configs is reached.
+      // The enterprise tier's own Neon project (learn-mcp-tenant-enterprise-2), branch step-18.
       // used only for companies whose tenants row names this binding.
       "binding": "HYPERDRIVE_TENANT_ENTERPRISE",
-      "id": "aa5d7da4124b4d0f8ebb7c455f9233c6"
+      "id": "6859b2fc1412410a907842a4ebd8fa9a"
     }
   ],
   // Per-user state (step 11): one UserState object per user in a company, named
@@ -129,23 +124,23 @@
   "env": {
     "staging": {
       "name": "learn-mcp-step-18-staging",
-      "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-18-staging.saqibshabbir.workers.dev" },
+      "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-18-staging.saqib-shabbir.workers.dev" },
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "learn-mcp-step-18-staging-auth",
-          // NOT CREATED YET, for the same reason as production's: the D1 limit.
-          "database_id": "00000000-0000-4000-8000-000000001018",
+          // Staging's own D1 database, on the same second account.
+          "database_id": "bb770a6b-df7e-46e1-ba24-f478d1b424ca",
           "migrations_dir": "migrations"
         }
       ],
       "ai": { "binding": "AI" },
-      "kv_namespaces": [{ "binding": "CACHE", "id": "8cfa364fc2204444a966893ed6c4c62b" }],
+      "kv_namespaces": [{ "binding": "CACHE", "id": "37ad6e5357d8414090953213a69d01b8" }],
       "hyperdrive": [
-        // Staging's own Neon branch (step-18-staging), never production's. The account's
-        // 10 Hyperdrive configs are used, so this placeholder is replaced once one is free.
-        { "binding": "HYPERDRIVE", "id": "00000000000000000000000000001018" },
-        { "binding": "HYPERDRIVE_TENANT_ENTERPRISE", "id": "00000000000000000000000000002018" }
+        // Staging's own Neon branches (step-18-staging in learn-mcp-steps-staging and in
+        // learn-mcp-tenant-enterprise-3), never production's.
+        { "binding": "HYPERDRIVE", "id": "e66dd68935d94a5da1b229fcba1ab3e0" },
+        { "binding": "HYPERDRIVE_TENANT_ENTERPRISE", "id": "4a69a55345d742fba04175d63e95784e" }
       ],
       "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
       "workflows": [{ "name": "learn-mcp-step-18-staging-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],

@@ -33,7 +33,7 @@ It may explain that something needs another plan. `SHOW_UPGRADES=false` does exa
 
 ### Both directories
 
-- [x] **Remote server over HTTPS** at a stable URL: `https://learn-mcp-step-20.saqibshabbir.workers.dev/mcp`. Not yet deployed; see NOTES.md.
+- [x] **Remote server over HTTPS** at a stable URL: `https://learn-mcp-step-20.saqib-shabbir.workers.dev/mcp`. Not yet deployed; see NOTES.md.
 - [x] **OAuth 2.1** (Better Auth) with PKCE and Client ID Metadata Documents. Dynamic registration is still accepted. No static tokens and no custom headers.
 - [x] **Annotations.** Every tool has a title, and readOnlyHint, destructiveHint and openWorldHint as explicit booleans (`src/security/annotations.ts`). `test/tool-definitions.test.ts` keeps `evals/tools.json` equal to the live list.
 - [x] **Names.** Tool names are snake case, 24 characters at most.

@@ -1,6 +1,6 @@
 # Step 19: Generative UI Dashboard
 
-Live MCP URL: https://learn-mcp-step-19.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status")
+Live MCP URL: https://learn-mcp-step-19.saqib-shabbir.workers.dev/mcp
 
 ## What I did
 
@@ -63,7 +63,20 @@ So I would keep generative UI for questions and reviews, and give staff a fixed 
 
 ## Deploy status
 
-As in steps 14 to 18, both environments' D1 IDs are placeholders, because of the free plan's 10 D1 databases. Staging's Hyperdrive IDs are placeholders too. The KV namespaces and all eight queues for production and staging are created. I checked the widgets in the local preview (`npm run preview:widgets`, sample data). The KPI cards, order form, orders table and sales chart all render. After deploying I will take `claude.png` and `chatgpt.png`, each showing two intents producing two different widgets.
+Deployed on 10 December 2026 to my second Cloudflare account, subdomain `saqib-shabbir`. My first account had reached the Workers Free plan's 10 D1 databases and 10 Hyperdrive configs, and steps 14 to 21 need 12 more D1 databases and 22 more Hyperdrive configs. `docs/costs-and-cleanup.md` allows a second account and Workers Paid, so steps 1 to 13 stay live on the first account, and I moved the second account to Workers Paid ($5 a month) so all of steps 14 to 21 fit on it. I set an email alert at $7 on Workers and on Durable Objects, without blocking usage, so the servers stay up while they are graded.
+
+The step has its own resources, none shared with another step:
+
+- Neon branch `step-19` in `learn-mcp-steps-14-plus`, and `step-19` in `learn-mcp-tenant-enterprise-2` for the enterprise company, both built from this step's migrations;
+- Hyperdrive configs `learn-mcp-step-19` and `learn-mcp-step-19-tenant-enterprise`, query caching off, connecting as `stockroom_app` (no BYPASSRLS);
+- D1 `learn-mcp-step-19-auth` with the auth migrations, and KV `learn-mcp-step-19-cache`, plus the step's queues and their dead-letter queues;
+- fresh `BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET` (32 random bytes each), set with `wrangler secret`.
+
+Staging (`learn-mcp-step-19-staging`) has a second, separate set: Neon branch `step-19-staging` in `learn-mcp-steps-staging` and in `learn-mcp-tenant-enterprise-3`, its own Hyperdrive, D1 `learn-mcp-step-19-staging-auth`, KV, queues, Workflow and secrets.
+
+**Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL, on production and staging.
+
+I checked the widgets in the local preview (`npm run preview:widgets`, sample data). The KPI cards, order form, orders table and sales chart all render. Next I take `claude.png` and `chatgpt.png`, each showing two intents producing two different widgets.
 
 ## Tested in Claude and ChatGPT
 

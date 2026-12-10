@@ -1,8 +1,8 @@
 # Step 18: Deploy and Test
 
-Live MCP URL: https://learn-mcp-step-18.saqibshabbir.workers.dev/mcp (production, not deployed yet; see "Deploy status")
+Live MCP URL: https://learn-mcp-step-18.saqib-shabbir.workers.dev/mcp
 
-Staging: https://learn-mcp-step-18-staging.saqibshabbir.workers.dev/mcp
+Staging: https://learn-mcp-step-18-staging.saqib-shabbir.workers.dev/mcp
 
 Project defence video: (link added after recording)
 
@@ -55,13 +55,18 @@ So the environment check compares every binding, not only D1 and Neon.
 
 ## Deploy status
 
-- **D1.** The account is at the free plan's 10 D1 databases. So both environments' D1 IDs are placeholders, and staging's Hyperdrive IDs too, because the account's 10 Hyperdrive configs are also used.
-- **Already created:** KV and queues for both environments.
-- **Before the first deploy:**
-  1. Choose an option from `docs/costs-and-cleanup.md` and create `learn-mcp-step-18-auth` and `learn-mcp-step-18-staging-auth`.
-  2. Create the Neon branches `step-18` and `step-18-staging` in `learn-mcp-steps-10-plus`, with a Hyperdrive config for each.
-  3. Put the secrets in each environment.
-  4. Add the GitHub secrets, variables and environments listed in `DEPLOYMENT.md`.
+Deployed on 10 December 2026 to my second Cloudflare account, subdomain `saqib-shabbir`. My first account had reached the Workers Free plan's 10 D1 databases and 10 Hyperdrive configs, and steps 14 to 21 need 12 more D1 databases and 22 more Hyperdrive configs. `docs/costs-and-cleanup.md` allows a second account and Workers Paid, so steps 1 to 13 stay live on the first account, and I moved the second account to Workers Paid ($5 a month) so all of steps 14 to 21 fit on it. I set an email alert at $7 on Workers and on Durable Objects, without blocking usage, so the servers stay up while they are graded.
+
+The step has its own resources, none shared with another step:
+
+- Neon branch `step-18` in `learn-mcp-steps-14-plus`, and `step-18` in `learn-mcp-tenant-enterprise-2` for the enterprise company, both built from this step's migrations;
+- Hyperdrive configs `learn-mcp-step-18` and `learn-mcp-step-18-tenant-enterprise`, query caching off, connecting as `stockroom_app` (no BYPASSRLS);
+- D1 `learn-mcp-step-18-auth` with the auth migrations, and KV `learn-mcp-step-18-cache`, plus the step's queues and their dead-letter queues;
+- fresh `BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET` (32 random bytes each), set with `wrangler secret`.
+
+Staging (`learn-mcp-step-18-staging`) has a second, separate set: Neon branch `step-18-staging` in `learn-mcp-steps-staging` and in `learn-mcp-tenant-enterprise-3`, its own Hyperdrive, D1 `learn-mcp-step-18-staging-auth`, KV, queues, Workflow and secrets.
+
+**Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL, on production and staging.
 
 - **Smoke script on local dev.** I ran it against `npm run dev` before the first staging deploy, with a throwaway local Postgres behind Hyperdrive and the real Workers AI binding. All nine checks pass. Getting there taught me three things:
   1. Every request hung at first. Port 8787 was still held by an old step 01 dev server, so I moved to port 8798.

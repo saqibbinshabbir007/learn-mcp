@@ -1,6 +1,6 @@
 # Step 21: Capstone, Stockroom Inventory
 
-Live MCP URL: https://learn-mcp-step-21.saqibshabbir.workers.dev/mcp (not deployed yet; see "Deploy status")
+Live MCP URL: https://learn-mcp-step-21.saqib-shabbir.workers.dev/mcp
 
 Demo video: to be added after the deploy.
 Project defence video: to be added after the deploy.
@@ -173,7 +173,7 @@ One Worker serves `/mcp`, the sign-in pages and the Stripe webhook. Every reques
 | 24 | manager | Send delivery reminders every 3 days instead of 2. | `update_company_settings` | none | | | |
 | 25 | manager | How many tool calls do we have left on our plan this month? | `get_my_plan` | my plan | | | |
 
-**Results.** The client columns are empty because the server is not deployed yet (see "Deploy status"). After the deploy I run each prompt in a new chat in each client, as the right role, and mark P or F with a note. The automated run (`npm run evals`) goes in `evals/results/`. Prompt 6 is a deliberate test: the demo catalog has work gloves, not nitrile gloves, so the right answer is a count of `GLOVE-L` or a question back, never a new product.
+**Results.** The client columns are empty until I finish the manual pass on the live server. I run each prompt in a new chat in each client, as the right role, and mark P or F with a note. The automated run (`npm run evals`) goes in `evals/results/`. Prompt 6 is a deliberate test: the demo catalog has work gloves, not nitrile gloves, so the right answer is a count of `GLOVE-L` or a question back, never a new product.
 
 What the tests already prove for every prompt's tool, without a model: the right data, the right refusals by role, and no other company's data (`npm test`, 130 tests).
 
@@ -210,7 +210,7 @@ What the tests already prove for every prompt's tool, without a model: the right
 | One stock location per company | Several shops or warehouses need a location column on the ledger; not built yet. |
 | One currency per company | Prices are in the company's currency; no conversion. |
 | At most 25 lines per order, 20 writes and 120 reads a minute per user | Clear messages say what to do. |
-| Not deployed yet | See "Deploy status". |
+| No Stripe test key yet | `upgrade_plan` cannot open Checkout until `npm run stripe:setup` runs; see "Deploy status". |
 
 ## Demo script (three minutes)
 
@@ -267,7 +267,20 @@ Purchase-order numbers are short and guessable (`PO-00003`), and two companies b
 
 ## Deploy status
 
-Not deployed yet. The Cloudflare account has reached the free plan's limits for D1 databases and Hyperdrive configs, which the earlier steps still use while they are graded. `wrangler.jsonc` has placeholder IDs for D1 and Hyperdrive; KV is real. To deploy I either move the account to Workers Paid or free resources from steps that are already graded, then follow "For a developer deploying it" above and fill in the evaluation table.
+Deployed on 10 December 2026 to my second Cloudflare account, subdomain `saqib-shabbir`. My first account had reached the Workers Free plan's 10 D1 databases and 10 Hyperdrive configs, and steps 14 to 21 need 12 more D1 databases and 22 more Hyperdrive configs. `docs/costs-and-cleanup.md` allows a second account and Workers Paid, so steps 1 to 13 stay live on the first account, and I moved the second account to Workers Paid ($5 a month) so all of steps 14 to 21 fit on it. I set an email alert at $7 on Workers and on Durable Objects, without blocking usage, so the servers stay up while they are graded.
+
+The step has its own resources, none shared with another step:
+
+- Neon branch `step-21` in the project `learn-mcp-steps-staging`, built from this step's five migrations;
+- Hyperdrive config `learn-mcp-step-21`, query caching off, connecting as `stockroom_app` (no BYPASSRLS);
+- D1 `learn-mcp-step-21-auth` with the auth migrations, and KV `learn-mcp-step-21-cache`;
+- fresh `BETTER_AUTH_SECRET` and `CONFIRMATION_SECRET` (32 random bytes each), set with `wrangler secret`.
+
+Staging (`learn-mcp-step-21-staging`) has a second, separate set: Neon branch `step-21-staging` in `learn-mcp-steps-staging`, its own Hyperdrive, D1 `learn-mcp-step-21-staging-auth`, KV, Workflow and secrets.
+
+**Check.** `POST /mcp` without a token answers 401, and `/.well-known/oauth-protected-resource` names this URL, on production and staging.
+
+**Stripe is not connected yet.** `.secrets.env` has no Stripe test key, so `upgrade_plan` cannot open a Checkout page until I run `npm run stripe:setup`, put the price IDs in `wrangler.jsonc` and set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Everything else works without it.
 
 ## Tested in Claude and ChatGPT
 

@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | How | `npm run dev` | `npm run deploy:staging` (CI on every push to `main`) | `npm run deploy:production` (CI, after a person approves) |
 | Worker | local `wrangler dev` | `learn-mcp-step-20-staging` | `learn-mcp-step-20` |
-| URL | `http://localhost:8787/mcp` | `https://learn-mcp-step-20-staging.saqibshabbir.workers.dev/mcp` | `https://learn-mcp-step-20.saqibshabbir.workers.dev/mcp`, later a custom domain |
+| URL | `http://localhost:8787/mcp` | `https://learn-mcp-step-20-staging.saqib-shabbir.workers.dev/mcp` | `https://learn-mcp-step-20.saqib-shabbir.workers.dev/mcp`, later a custom domain |
 | D1 (auth) | local SQLite | `learn-mcp-step-20-staging-auth` | `learn-mcp-step-20-auth` |
 | Neon (business data) | local Postgres (Docker) | branch `step-20-staging` | branch `step-20` |
 | Hyperdrive | `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_*` | its own config, query caching off | its own config, query caching off |
