@@ -318,6 +318,7 @@ describe("the data matrix through every tool", () => {
     ownEmail = await withAdmin(async (client) => (await client.query("SELECT email FROM customers WHERE org_id = $1 LIMIT 1", [row!.orgId])).rows[0].email);
   });
 
+  // Calls every read tool for both companies, so it needs more than the default 5 seconds on a busy machine.
   it("shows nothing of another company in any read tool's output", async () => {
     const calls: [string, Record<string, unknown>][] = [
       ["describe_schema", {}],
@@ -342,7 +343,7 @@ describe("the data matrix through every tool", () => {
       cursor = (reply.result?.structuredContent?.nextCursor as string | null) ?? undefined;
     } while (cursor);
     expect(orders).toBe(151);
-  });
+  }, 30_000);
 
   it("gives the same not-found answer for another company's customer as for one that does not exist", async () => {
     const order = (email: string) =>

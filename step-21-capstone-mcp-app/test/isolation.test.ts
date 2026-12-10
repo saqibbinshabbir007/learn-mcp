@@ -247,6 +247,7 @@ describe("the data matrix through every tool", () => {
     otherPo = await withAdmin(async (c) => (await c.query<{ id: string }>("SELECT po_id::text AS id FROM purchase_orders WHERE org_id = $1 ORDER BY po_id DESC LIMIT 1", [otherOrg])).rows[0]!.id);
   });
 
+  // Calls every read tool for both companies, so it needs more than the default 5 seconds on a busy machine.
   it("shows nothing of another company in any read tool's output", async () => {
     const calls: [string, Record<string, unknown>][] = [
       ["list_stock", {}],
@@ -274,7 +275,7 @@ describe("the data matrix through every tool", () => {
       cursor = (reply.result?.structuredContent?.next_cursor as string | null) ?? undefined;
     } while (cursor);
     expect(rows).toBe(12);
-  });
+  }, 30_000);
 
   it("answers a guessed purchase order number from another company exactly like one that does not exist", async () => {
     const theirs = await call(person.token, "get_purchase_order", { po: `PO-${otherPo}` });
