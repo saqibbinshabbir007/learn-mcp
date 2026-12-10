@@ -77,7 +77,8 @@ Staging (`learn-mcp-step-18-staging`) has a second, separate set: Neon branch `s
 
 ## Tested in Claude and ChatGPT
 
-(Added after the production deploy and the `TEST-PLAN.md` run.)
+- **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked how sales in November 2026 compared with October 2026. Claude called `get_sales_summary` by month, by product and by customer, showed the sales widgets, and summed it up in a table: revenue of PKR 176,140 against PKR 177,230 (down 0.6 percent), 13 orders in each month, and Black Tea 950g as the biggest mover (`claude.png`).
+- **ChatGPT:** (Added after connecting ChatGPT.)
 
 ## Reflection
 

@@ -81,7 +81,8 @@ This also ends the sharing I describe above: before this deploy, steps 12 and la
 
 ## Tested in Claude and ChatGPT
 
-(Added after deploying and connecting both clients.)
+- **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I created an order of 3 Black Tea 950g for Karachi Foods and then asked for the audit log. `list_audit_log` (admins only) showed the two calls, `find_products` and `create_order`, both ok, with their times. The log records which tool ran and whether it worked, never what was sent or returned (`claude.png`).
+- **ChatGPT:** (Added after connecting ChatGPT.)
 
 ## Reflection
 

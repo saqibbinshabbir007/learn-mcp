@@ -119,7 +119,8 @@ CI is `.github/workflows/step-14.yml`.
 
 ## Tested in Claude and ChatGPT
 
-(Added after deploying and connecting both clients.)
+- **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked Claude to generate the 2026 sales report as a task. `generate_sales_report` runs on the step 13 Workflow, and the report widget showed revenue of PKR 1,931,520, 139 orders, 9 customers, the top five products and an Approve and publish button, since an admin approves a report before it is published (`claude.png`).
+- **ChatGPT:** (Added after connecting ChatGPT.)
 
 ## Reflection
 

@@ -150,7 +150,8 @@ Besides the isolation tests above, they cover:
 
 ## Tested in Claude and ChatGPT
 
-(Added after connecting both clients.)
+- **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked for a sales summary by category. `get_sales_summary` groups by month, product or customer, so Claude took the product totals, which carry each product's category, and added them up. The category totals matched the overall figures: PKR 2,110,660 in revenue and 1,660 units across 151 orders (`claude.png`).
+- **ChatGPT:** (Added after connecting ChatGPT.)
 
 ## Reflection
 

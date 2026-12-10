@@ -103,7 +103,8 @@ Go to the Cloudflare dashboard, then Workers and Pages, then `learn-mcp-step-11`
 
 ## Tested in Claude and ChatGPT
 
-(Added after connecting both clients.)
+- **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked Claude to add 8 Cooking Oil 5L and 5 Sella Rice 5kg to my draft order and show it. The draft lives in my own Durable Object. Claude showed both lines and a total of 33,450 at list price, and said the draft is kept for a day after its last change and needs a customer before it can be submitted (`claude.png`).
+- **ChatGPT:** (Added after connecting ChatGPT.)
 
 ## Reflection
 

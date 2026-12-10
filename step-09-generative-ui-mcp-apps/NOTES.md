@@ -72,7 +72,8 @@ The widget HTML is the same file for every company and holds no data. Every row 
 
 ## Tested in Claude and ChatGPT
 
-(Added after connecting both clients.)
+- **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked Claude to open the order form for Karachi Foods. The `open_order_form` widget opened inside the chat with Karachi Foods already picked. I chose Banaspati Ghee 5kg with a quantity of 10 and the widget showed the line total, 27,500. Nothing was booked, because the order is only created when I press Create order (`claude.png`).
+- **ChatGPT:** (Added after connecting ChatGPT.)
 
 ## Reflection
 
