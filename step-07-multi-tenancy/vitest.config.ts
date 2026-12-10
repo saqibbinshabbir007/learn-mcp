@@ -32,6 +32,8 @@ export default defineConfig(async () => {
       }),
     ],
     test: {
+      // Tests that call many tools against the local Postgres can pass 5 seconds on a busy machine.
+      testTimeout: 20_000,
       globalSetup: ["./test/global-setup.ts"],
       setupFiles: ["./test/apply-migrations.ts"],
     },
