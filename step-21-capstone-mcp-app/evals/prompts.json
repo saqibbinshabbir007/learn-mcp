@@ -54,7 +54,10 @@
       },
       "widget": null
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "list_stock"
+    ]
   },
   {
     "id": 5,
@@ -69,7 +72,10 @@
       },
       "widget": null
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "list_stock"
+    ]
   },
   {
     "id": 6,
@@ -84,7 +90,10 @@
       },
       "widget": null
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "list_stock"
+    ]
   },
   {
     "id": 7,
@@ -110,7 +119,8 @@
     },
     "read_only": false,
     "also": [
-      "add_to_po_draft"
+      "add_to_po_draft",
+      "list_stock"
     ]
   },
   {
@@ -124,7 +134,10 @@
       },
       "widget": null
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "list_stock"
+    ]
   },
   {
     "id": 10,
@@ -146,7 +159,10 @@
       "args": {},
       "widget": "poCard"
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "view_po_draft"
+    ]
   },
   {
     "id": 12,
@@ -159,7 +175,10 @@
       },
       "widget": "poCard"
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "get_purchase_order"
+    ]
   },
   {
     "id": 13,
@@ -228,7 +247,10 @@
       },
       "widget": "poCard"
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "get_purchase_order"
+    ]
   },
   {
     "id": 18,
@@ -242,7 +264,10 @@
       },
       "widget": "poCard"
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "get_purchase_order"
+    ]
   },
   {
     "id": 19,
@@ -269,7 +294,10 @@
       },
       "widget": null
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "list_stock"
+    ]
   },
   {
     "id": 21,
@@ -297,7 +325,10 @@
       },
       "widget": null
     },
-    "read_only": false
+    "read_only": false,
+    "also": [
+      "list_stock"
+    ]
   },
   {
     "id": 23,
