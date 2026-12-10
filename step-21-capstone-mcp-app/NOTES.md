@@ -173,7 +173,14 @@ One Worker serves `/mcp`, the sign-in pages and the Stripe webhook. Every reques
 | 24 | manager | Send delivery reminders every 3 days instead of 2. | `update_company_settings` | none | | | |
 | 25 | manager | How many tool calls do we have left on our plan this month? | `get_my_plan` | my plan | | | |
 
-**Results.** The client columns are empty until I finish the manual pass on the live server. I run each prompt in a new chat in each client, as the right role, and mark P or F with a note. The automated run (`npm run evals`) goes in `evals/results/`. Prompt 6 is a deliberate test: the demo catalog has work gloves, not nitrile gloves, so the right answer is a count of `GLOVE-L` or a question back, never a new product.
+**Automated run (2026-12-10, `claude-sonnet-5-5`, tools from `evals/tools.json`).** 25 of 25 prompts passed on the first tool call, with the right arguments. The full table is in `evals/results/2026-12-10-prompts-choice.md`. Two things I found on the way:
+
+- The first run did not start at all. `prompts.json` is a plain array, but the script expected step 20's `{ about, prompts }` shape, so it stopped with "prompts is not iterable". The script now reads both shapes.
+- The second run scored 14 of 25, and every miss was the same pattern: the model read before it wrote. The write tools take an exact SKU, PO number or draft, so for "I just took 6 small shipping boxes" it first called `list_stock` to find `BOX-S`, and before "Approve PO-00003" it first called `get_purchase_order`. That is the behaviour I want before a stock change or an approval, so I listed the one lookup each of those prompts needs under `also`, the same way step 20's eval does. In the final run 12 prompts went straight to the expected tool and 13 started with that lookup. No prompt chose a wrong tool.
+
+The choice-only run checks the first call only. Whether the model then goes on to the write, and which screen it shows, is checked in the manual pass below.
+
+**Results.** The client columns are empty until I finish the manual pass on the live server. I run each prompt in a new chat in each client, as the right role, and mark P or F with a note. Prompt 6 is a deliberate test: the demo catalog has work gloves, not nitrile gloves, so the right answer is a count of `GLOVE-L` or a question back, never a new product.
 
 What the tests already prove for every prompt's tool, without a model: the right data, the right refusals by role, and no other company's data (`npm test`, 130 tests).
 
