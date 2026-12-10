@@ -152,7 +152,9 @@ async function connectorRun(prompts: Prompt[]) {
 // EVAL_SET picks another prompt file; the default is evals/prompts.json.
 const set = devVar("EVAL_SET") ?? "evals/prompts.json";
 const setName = set.replace(/^.*\//, "").replace(/\.json$/, "");
-const prompts = (JSON.parse(readFileSync(set, "utf8")) as { prompts: Prompt[] }).prompts;
+// A set is either a plain array of prompts or { about, prompts } like step 20's.
+const parsed = JSON.parse(readFileSync(set, "utf8")) as Prompt[] | { prompts: Prompt[] };
+const prompts = Array.isArray(parsed) ? parsed : parsed.prompts;
 const live = Boolean(serverUrl && token);
 const tools = live ? await stagingTools() : (JSON.parse(readFileSync("evals/tools.json", "utf8")) as Tool[]);
 const date = new Date().toISOString().slice(0, 10);
