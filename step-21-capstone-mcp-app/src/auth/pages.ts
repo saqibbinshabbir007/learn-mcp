@@ -449,8 +449,8 @@ export function consentPage(): Response {
   };
   const scopes = (params.get("scope") || "").split(" ").filter(Boolean);
   const list = document.getElementById("grants");
-  // Every connection can use the notes tools; the scopes add identity details on top.
-  for (const text of ["Read, save and delete your notes in the chosen company", ...scopes.map((scope) => labels[scope] || scope)]) {
+  // Every connection can use the server's tools; the scopes add identity details on top.
+  for (const text of ["Use Stockroom Inventory's tools for you in the chosen company", ...scopes.map((scope) => labels[scope] || scope)]) {
     const item = document.createElement("li");
     const icon = document.createElement("span");
     icon.innerHTML = CHECK; // a constant icon, never data
