@@ -86,8 +86,13 @@ describe("guessed IDs, keys and arguments", () => {
 
   it("clears the settings cache on update, so the next read shows the change", async () => {
     await call(dave.token, "get_company_settings"); // fills the cache
-    await call(dave.token, "update_company_settings", { reminder_days: 5 });
+    const changed = await call(dave.token, "update_company_settings", { reminder_days: 5 });
+    // The reply names the old value, so the model does not have to guess what changed.
+    expect(text(changed)).toContain("delivery reminders every 5 days (was 2)");
+    expect(text(changed)).toContain("Currency PKR (unchanged)");
     expect((await call(dave.token, "get_company_settings")).result?.structuredContent?.settings).toMatchObject({ reminder_days: 5 });
+    const again = await call(dave.token, "update_company_settings", { reminder_days: 5 });
+    expect(text(again)).toContain("delivery reminders every 5 days (unchanged)");
   });
 
   it("offers no tool input for a company or user, and ignores one smuggled in as an extra argument", async () => {

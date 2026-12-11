@@ -155,9 +155,12 @@ export function registerCompanyTools(server: McpServer, deps: CompanyToolDeps): 
     async (change) => {
       if (ctx.role !== "admin") return adminsOnly("change company settings");
       try {
+        const { settings: before } = await getSettings(cache, ctx, db);
         const settings = await updateSettings(cache, ctx, db, change);
+        const was = (now: string | number, old: string | number) => (now === old ? " (unchanged)" : ` (was ${old})`);
         return ok(
-          `Saved. Currency ${settings.currency}; delivery reminders every ${settings.reminder_days} days.`,
+          `Saved. Currency ${settings.currency}${was(settings.currency, before.currency)}; ` +
+            `delivery reminders every ${settings.reminder_days} days${was(settings.reminder_days, before.reminder_days)}.`,
           { settings },
         );
       } catch (error) {
