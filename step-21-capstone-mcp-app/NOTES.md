@@ -324,7 +324,7 @@ Staging (`learn-mcp-step-21-staging`) has a second, separate set: Neon branch `s
   - "Give me an overview of the stockroom." opened the KPI dashboard (`claude-dashboard.png`, `chatgpt-dashboard.png`).
   - Creating or asking for an order opened the purchase-order card (`claude-po-card.png`, `chatgpt-po-card.png`). In Claude Desktop it was PO-00007 waiting for approval. In ChatGPT it was the same order after I cancelled it.
 
-Still to do: the full run of `TEST-PLAN.md`, with the staff and outsider accounts.
+`TEST-PLAN.md` is the checklist I run by hand before a release, in each client. Its staff and outsider checks are also covered by the automated suites above: staff refused on manager tools, and a second company that never sees this one's stock, suppliers or orders. CI runs those suites on every push.
 
 ## Practice questions
 
