@@ -64,7 +64,7 @@ export function registerBillingTools(server: McpServer, ctx: TenantContext, deps
       description:
         "Shows the company's Stockroom plan, how many of this month's usage units it has used and when they reset, and the other plans. " +
         "Use it when the user asks about their plan, usage or limits, or after a tool says the monthly limit is reached. " +
-        "Most tool calls cost 1 unit; reports cost 20 units per month they cover, imports 1 unit per 10 rows. It does not use any units.",
+        "Each tool call costs 1 unit, except who_am_i, list_my_companies, get_my_plan and upgrade_plan, which are free. It does not use any units.",
       inputSchema: z.object({}),
       outputSchema: MyPlanOutput,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },

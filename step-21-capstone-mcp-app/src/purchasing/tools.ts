@@ -326,7 +326,7 @@ export function registerPurchasingTools(server: McpServer, deps: PurchasingDeps)
           args: { ...args, po: poId },
           expect: "CANCEL",
           field: "CANCEL",
-          what: `This cancels ${current.po_no} to ${current.supplier} (${current.lines.length} lines, total ${current.total}).${current.status === "sent" || current.status === "overdue" ? " It was already sent, so the supplier must be told as well." : ""}`,
+          what: `This cancels ${current.po_no} to ${current.supplier} (${current.lines.length} lines, total ${await deps.currency()} ${current.total.toLocaleString("en-US")}).${current.status === "sent" || current.status === "overdue" ? " It was already sent, so the supplier must be told as well." : ""}`,
         });
         if (!confirmation.confirmed) return confirmation.result;
         const { po, was } = await db.write((q) => cancelPurchaseOrder(q, ctx.orgId, poId, ctx.userId, args.reason));

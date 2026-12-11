@@ -149,7 +149,8 @@ export function registerInventoryTools(server: McpServer, ctx: TenantContext, db
     async ({ sku }) => {
       try {
         const p = await db.read((q) => getProduct(q, ctx.orgId, sku));
-        const sellers = p.suppliers.map((s) => `${s.supplier} at ${s.unit_cost}${s.preferred ? " (preferred)" : ""}`).join(", ") || "no supplier yet";
+        const cur = await currency();
+        const sellers = p.suppliers.map((s) => `${s.supplier} at ${cur} ${s.unit_cost.toLocaleString("en-US")}${s.preferred ? " (preferred)" : ""}`).join(", ") || "no supplier yet";
         return ok(
           `${p.sku} ${p.name}: ${p.on_hand} ${p.unit} on hand (${p.status}), reorder at ${p.reorder_point}, order ${p.reorder_qty} at a time, ${p.on_order} on order. Sold by ${sellers}.`,
           p,
@@ -362,7 +363,7 @@ export function registerInventoryTools(server: McpServer, ctx: TenantContext, db
         return ok(
           `Stock value ${cur} ${k.stock_value.toLocaleString("en-US")} across ${k.products} products; ${k.low_stock} low (${k.out_of_stock} out). ` +
             `${k.open_orders} open purchase order${k.open_orders === 1 ? "" : "s"} worth ${cur} ${k.open_order_value.toLocaleString("en-US")}, ${k.awaiting_approval} waiting for approval, ${k.overdue_orders} overdue. ` +
-            `Spend this month ${cur} ${k.spend_this_month.toLocaleString("en-US")} (last month ${k.spend_last_month.toLocaleString("en-US")}).`,
+            `Spend this month ${cur} ${k.spend_this_month.toLocaleString("en-US")} (last month ${k.spend_last_month.toLocaleString("en-US")}), counting orders sent to suppliers in that month; orders waiting for approval are not spend yet.`,
           { ...k, currency: cur },
         );
       } catch (error) {
