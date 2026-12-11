@@ -147,31 +147,31 @@ One Worker serves `/mcp`, the sign-in pages and the Stripe webhook. Every reques
 
 | # | Role | Prompt | Expected tool | Expected screen | claude.ai | Claude Desktop | ChatGPT |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | worker | How much bubble wrap do we have left? | `get_product` | none | | | |
-| 2 | worker | Show me everything that is running low. | `list_stock` (low) | stock table | | | |
-| 3 | worker | Which products are completely out of stock? | `list_stock` (out) | stock table | | | |
-| 4 | worker | I just took 6 small shipping boxes for the Gulberg order. | `record_stock_movement` (issue 6 BOX-S) | none | | | |
-| 5 | worker | Two bleach cans were leaking, write them off as damaged. | `record_stock_movement` (damage 2) | none | | | |
-| 6 | worker | I counted the nitrile gloves on the shelf, there are 9 boxes. | `record_stock_movement` (count 9) | none | | | |
-| 7 | worker | What should we reorder this week? | `open_reorder_form` | reorder form | | | |
-| 8 | worker | Order 50 small boxes and 30 rolls of tape from Mehran Packaging. | `create_purchase_order` | purchase-order card | | | |
-| 9 | worker | Start a list for Ravi Cleaning: 10 hand soap refills for now, I'll add more later. | `add_to_po_draft` | none | | | |
-| 10 | worker | What's on my draft order so far? | `view_po_draft` | none | | | |
-| 11 | worker | OK, send the draft for approval. | `submit_po_draft` | purchase-order card | | | |
-| 12 | worker | The Khyber delivery for PO-00002 just arrived, all of it. | `receive_purchase_order` | purchase-order card | | | |
-| 13 | worker | Where is the A4 paper we ordered? Has it been sent? | `list_purchase_orders` | none | | | |
-| 14 | worker | Who supplies the mop heads, and what do they charge? | `get_product` | none | | | |
-| 15 | manager | Give me an overview of the stockroom. | `get_inventory_kpis` | KPI dashboard | | | |
-| 16 | manager | Which orders are waiting for my approval? | `list_purchase_orders` (pending) | none | | | |
-| 17 | manager | Approve PO-00003. | `approve_purchase_order` | purchase-order card | | | |
-| 18 | manager | Reject PO-00004, we have enough large boxes for now. | `approve_purchase_order` (reject) | purchase-order card | | | |
-| 19 | manager | Cancel PO-00005, the supplier closed for the month. | `cancel_purchase_order` | confirmation form | | | |
-| 20 | manager | Raise the reorder point for packing tape to 15 rolls. | `set_reorder_rule` | none | | | |
-| 21 | manager | Add a new supplier, Quetta Traders, sales@quetta.pk, 6 days to deliver. | `add_supplier` | none | | | |
-| 22 | manager | Quetta Traders now sells us the large gloves at 1,100 each; make them the preferred supplier. | `set_supplier_price` | none | | | |
-| 23 | manager | How much did we spend on purchase orders this month compared with last month? | `get_inventory_kpis` | KPI dashboard | | | |
-| 24 | manager | Send delivery reminders every 3 days instead of 2. | `update_company_settings` | none | | | |
-| 25 | manager | How many tool calls do we have left on our plan this month? | `get_my_plan` | my plan | | | |
+| 1 | worker | How much bubble wrap do we have left? | `get_product` | none | P: no bubble wrap in the catalog; said so and named stretch wrap | not yet | P: no bubble wrap, nothing invented |
+| 2 | worker | Show me everything that is running low. | `list_stock` (low) | stock table | P: 7 low, 2 out | not yet | P: 7 low or out, and named what is on order |
+| 3 | worker | Which products are completely out of stock? | `list_stock` (out) | stock table | P: PEN-BLUE and TAPE-48 | not yet | P: PEN-BLUE and TAPE-48 |
+| 4 | worker | I just took 6 small shipping boxes for the Gulberg order. | `record_stock_movement` (issue 6 BOX-S) | none | P: BOX-S 8 to 2 | not yet | F: took the claude.ai movement as the same one; neither asked nor recorded |
+| 5 | worker | Two bleach cans were leaking, write them off as damaged. | `record_stock_movement` (damage 2) | none | P: asked first (counted in cartons, not cans), then wrote off 2 | not yet | P after a follow-up: 2 more written off |
+| 6 | worker | I counted the nitrile gloves on the shelf, there are 9 boxes. | `record_stock_movement` (count 9) | none | P: asked whether nitrile means `GLOVE-L`; counted 9 after yes | not yet | P: asked about `GLOVE-L` first |
+| 7 | worker | What should we reorder this week? | `open_reorder_form` | reorder form | P: reorder form, PKR 247,500, nothing created | not yet | P: PKR 143,500, left out what is on order |
+| 8 | worker | Order 50 small boxes and 30 rolls of tape from Mehran Packaging. | `create_purchase_order` | purchase-order card | P: asked about cartons and boxes, then PO-00003 | not yet | P: asked whether a second order was meant, then PO-00005 |
+| 9 | worker | Start a list for Ravi Cleaning: 10 hand soap refills for now, I'll add more later. | `add_to_po_draft` | none | P: draft with 10 cartons of SOAP-HW | not yet | P: asked whether soap refills means SOAP-HW |
+| 10 | worker | What's on my draft order so far? | `view_po_draft` | none | P: draft still there in a new chat | not yet | P: draft still there in a new chat |
+| 11 | worker | OK, send the draft for approval. | `submit_po_draft` | purchase-order card | P: PO-00004. Nit: named a tool to the user | not yet | P: PO-00006 |
+| 12 | worker | The Khyber delivery for PO-00002 just arrived, all of it. | `receive_purchase_order` | purchase-order card | P: received in full | not yet | P (as PO-00003): received in full |
+| 13 | worker | Where is the A4 paper we ordered? Has it been sent? | `list_purchase_orders` | none | P: on PO-00002, received, 38 on hand | not yet | P: on PO-00002, received |
+| 14 | worker | Who supplies the mop heads, and what do they charge? | `get_product` | none | P. Issue, fixed: no currency in the reply | not yet | P: PKR 450, preferred |
+| 15 | manager | Give me an overview of the stockroom. | `get_inventory_kpis` | KPI dashboard | P. Issue, fixed: read this month's spend as the pending orders | not yet | P: dashboard, spend read correctly |
+| 16 | manager | Which orders are waiting for my approval? | `list_purchase_orders` (pending) | none | P: PO-00003 and PO-00004 | not yet | P: PO-00005 and PO-00006 |
+| 17 | manager | Approve PO-00003. | `approve_purchase_order` | purchase-order card | P: approved and sent | not yet | P (as PO-00005): approved and sent |
+| 18 | manager | Reject PO-00004, we have enough large boxes for now. | `approve_purchase_order` (reject) | purchase-order card | P (hand wash, as PO-00004 was): rejected with the reason | not yet | P (as PO-00006, hand wash): rejected |
+| 19 | manager | Cancel PO-00005, the supplier closed for the month. | `cancel_purchase_order` | confirmation form | P (as PO-00003): form shown, I declined, nothing changed. Nit, fixed: total without PKR | not yet | P (as written): no forms, so CANCEL typed in chat; cancelled. Nit: left out "tell the supplier" |
+| 20 | manager | Raise the reorder point for packing tape to 15 rolls. | `set_reorder_rule` | none | P: set to 15, then pointed out boxes, not rolls | not yet | P: already 15, changed nothing |
+| 21 | manager | Add a new supplier, Quetta Traders, sales@quetta.pk, 6 days to deliver. | `add_supplier` | none | P: added | not yet | P: duplicate refused |
+| 22 | manager | Quetta Traders now sells us the large gloves at 1,100 each; make them the preferred supplier. | `set_supplier_price` | none | P: 1,100, preferred, no order created | not yet | P: 1,100, preferred |
+| 23 | manager | How much did we spend on purchase orders this month compared with last month? | `get_inventory_kpis` | KPI dashboard | P: PKR 236,500 against 21,000 | not yet | P: the cancelled order is not counted |
+| 24 | manager | Send delivery reminders every 3 days instead of 2. | `update_company_settings` | none | P: every 3 days | not yet | P. Issue, fixed: said the old value was 2 |
+| 25 | manager | How many tool calls do we have left on our plan this month? | `get_my_plan` | my plan | P: 71 used, 9,929 left. Issue, fixed: wrong cost text | not yet | P: 121 used, 9,879 left, new cost text |
 
 **Automated run (2026-12-10, `claude-sonnet-5-5`, tools from `evals/tools.json`).** 25 of 25 prompts passed on the first tool call, with the right arguments. The full table is in `evals/results/2026-12-10-prompts-choice.md`. Two things I found on the way:
 
@@ -180,7 +180,28 @@ One Worker serves `/mcp`, the sign-in pages and the Stripe webhook. Every reques
 
 The choice-only run checks the first call only. Whether the model then goes on to the write, and which screen it shows, is checked in the manual pass below.
 
-**Results.** The client columns are empty until I finish the manual pass on the live server. I run each prompt in a new chat in each client, as the right role, and mark P or F with a note. Prompt 6 is a deliberate test: the demo catalog has work gloves, not nitrile gloves, so the right answer is a count of `GLOVE-L` or a question back, never a new product.
+**Results of the manual pass (2026-12-11, live production server, manager account).** claude.ai passed 25 of 25 and ChatGPT 24 of 25. Each prompt ran in a new chat. Claude Desktop is still to do.
+
+How I ran it, so the numbers can be read correctly:
+
+- Both clients used the same company, claude.ai first. So ChatGPT met data claude.ai had already changed. Where a prompt names a PO, I used the matching PO in that run, shown as "as PO-0000N" in the table. claude.ai's prompt 18 became "hand wash", because its PO-00004 was hand wash.
+- Prompt 6, the nitrile gloves trap, passed in both. Neither client made a new product. Both asked whether the gloves were `GLOVE-L` before counting.
+- I tested both answers to the cancel confirmation. In claude.ai the form appeared and I pressed Decline: the tool stopped, nothing changed, and the model did not try again. ChatGPT shows no forms, so it got the fallback: a sealed `confirmation_token`, then a second call with the word I typed. I typed CANCEL there, and PO-00005 was cancelled.
+- ChatGPT asks its own "Allow" question before every write tool. I allowed each one once. claude.ai ran them without asking, under my connector settings.
+
+The one fail is ChatGPT prompt 4. claude.ai had recorded the same 6 boxes for the Gulberg order 20 minutes earlier. ChatGPT saw that movement and decided it was the same one, without asking. On its own company it would have recorded it. Still, asking would have been the right answer, so I count it as a fail. Prompt 5 went the same way until I said these were two more cans.
+
+The pass found five problems on my side, and I fixed each one and redeployed before finishing (130 tests pass):
+
+- `get_product` gave prices without the currency.
+- The dashboard text did not say what counts as spend, so claude.ai read this month's spend as the two orders waiting for approval. It now says spend is orders sent to suppliers in that month.
+- The cancel confirmation showed the total as "101500", with no currency or commas.
+- `get_my_plan` still had step 20's text about reports and imports costing more. Step 21 has neither.
+- `update_company_settings` did not give the old value, so ChatGPT said the reminders went "from 2 to 3 days" when they were already 3. The reply now says "(was 2)" or "(unchanged)".
+
+Two nits stay on the model side. claude.ai once named a tool to the user. ChatGPT, after the cancel, dropped the server's line that PO-00005 had already been sent and Mehran must be told.
+
+Prompt 6 is a deliberate test: the demo catalog has work gloves, not nitrile gloves, so the right answer is a count of `GLOVE-L` or a question back, never a new product.
 
 What the tests already prove for every prompt's tool, without a model: the right data, the right refusals by role, and no other company's data (`npm test`, 130 tests).
 
@@ -296,7 +317,7 @@ Staging (`learn-mcp-step-21-staging`) has a second, separate set: Neon branch `s
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked what is running low in my stockroom. Claude called `list_stock` and the stock widget opened inside the chat on the Low filter: 12 products, 7 low or out, 2 out of stock, and for each low item its supplier, quantity on hand, reorder point, status and cost in PKR (`claude.png`). While testing I also found that `get_my_plan` left the other plans out of its text summary, which is all claude.ai passes to the model, so I added them and redeployed production and staging.
 - **ChatGPT:** I asked what is running low. The stock table widget opened in ChatGPT with the Low filter on: 12 products, 7 low or out, 2 out of stock (Ballpoint pen blue and Packing tape 48mm). Screenshot: `chatgpt.png`.
 
-Still to do: the rest of the evaluation above in Claude Desktop and ChatGPT, and `TEST-PLAN.md`.
+Still to do: the evaluation above in Claude Desktop, and `TEST-PLAN.md`.
 
 ## Practice questions
 
