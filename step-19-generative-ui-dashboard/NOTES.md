@@ -81,7 +81,7 @@ I checked the widgets in the local preview (`npm run preview:widgets`, sample da
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked for a sales dashboard for 2026. `get_sales_kpis` opened the KPI widget with revenue, orders, average order, new customers and a six month revenue line. The widget said no revenue target was set, so as an admin I set a monthly target of PKR 180,000 in the playbook and asked for last month. The widget then showed November at PKR 176,140, 98 percent of target (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked for the November dashboard against our target. The KPI widget opened in ChatGPT: 176,140 revenue, 13 orders, average order 13,549, and 98 percent of the 180,000 target. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

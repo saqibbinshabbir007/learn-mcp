@@ -100,7 +100,7 @@ CI is `.github/workflows/step-12.yml`.
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked Claude to bulk import three orders for Karachi Foods, one of them for a product that is not in the catalog (Olive Oil 1L). `bulk_import_orders` queued the rows and `get_import_status` reported 2 done and 1 failed. The first run showed a gap: the reason for the failed row was only in `structuredContent`, so Claude could not say why it failed. I added the failed rows and their reasons to the text summary in steps 12 to 20 and redeployed. On the second run Claude said the catalog has no product with that name and did not swap in a different product on its own (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked ChatGPT to bulk import two orders for Al Noor Traders, one for Sella Rice 5kg and one for Olive Oil 1L, which is not in our catalog. ChatGPT asked for my permission first; after I allowed it, the import finished with 1 row done and 1 failed, and it gave the reason: "Unknown product: Olive Oil 1L". The first time, ChatGPT marked the tool description as a "Suspicious Instruction" because it said "Confirm with the user before calling it". I rewrote that line, and the same lines in steps 8 to 21, as plain facts ("It creates real orders."), and the warning went away. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

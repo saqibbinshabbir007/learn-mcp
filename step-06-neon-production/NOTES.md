@@ -151,7 +151,7 @@ Besides the isolation tests above, they cover:
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked for a sales summary by category. `get_sales_summary` groups by month, product or customer, so Claude took the product totals, which carry each product's category, and added them up. The category totals matched the overall figures: PKR 2,110,660 in revenue and 1,660 units across 151 orders (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked for a sales summary by category across all dates. ChatGPT read the product totals and grouped them: Oils & Ghee first at 987,850, total 2,110,660 from 1,660 units, the same as in Claude. When I first asked for "this month" it correctly said December had no sales yet. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

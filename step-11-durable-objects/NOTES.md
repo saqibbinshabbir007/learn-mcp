@@ -104,7 +104,7 @@ Go to the Cloudflare dashboard, then Workers and Pages, then `learn-mcp-step-11`
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked Claude to add 8 Cooking Oil 5L and 5 Sella Rice 5kg to my draft order and show it. The draft lives in my own Durable Object. Claude showed both lines and a total of 33,450 at list price, and said the draft is kept for a day after its last change and needs a customer before it can be submitted (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked ChatGPT to add 4 Cooking Oil 5L and 5 Sella Rice 5kg to a draft. It found the draft I had started in Claude (8 and 5) and added to it, giving 12 and 10 and PKR 54,300. That is the point of keeping the draft in a Durable Object per user: it follows the user, not the chat client. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

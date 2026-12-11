@@ -72,7 +72,7 @@ Two users in different companies (Saqib's own company on the shared tier; a seco
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked which companies I belong to and what my active company's settings are. Claude used `list_my_companies` and `get_company_settings` and showed one company, my admin role, currency PKR, a fiscal year starting in July and a large sale threshold of PKR 100,000 (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked which company I am in, my role and the company settings. ChatGPT showed my company, the admin role, PKR, a July fiscal year and the 100,000 large sale threshold. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

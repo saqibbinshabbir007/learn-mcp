@@ -145,7 +145,7 @@ The webhook tests replace the one outbound HTTP function with a fake internet. C
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked Claude to create an order of 6 Sugar 5kg for Karachi Foods and then show what happened recently. Claude placed SO-0152 (PKR 4,920) and `list_recent_events` returned one `order.created` event with its suggested next step and the order data (`claude.png`). Claude also noticed the order was dated 10 December while it was already 11 December in Karachi. The server takes "today" in UTC. A tool call can pass `order_date`, but a company time zone setting would be the real fix, and I list it as a known limit.
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked what happened recently. ChatGPT called list_recent_events and showed the order.created event for SO-0152 (Karachi Foods, PKR 4,920). Screenshot: `chatgpt.png`.
 
 ## Reflection
 

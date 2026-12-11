@@ -92,7 +92,7 @@ From the step README and the [client support matrix](https://modelcontextprotoco
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. As an admin I set the playbook: a monthly target of PKR 2,500,000, Cooking Oil 5L sold in cartons of 4, and sales manager sign-off for orders over PKR 100,000. In a new chat I asked what the playbook says, and `get_company_playbook` returned all three parts (`claude.png`). This test found a bug. The tool's text summary carried only the revenue target, and claude.ai gives the model the text, not `structuredContent`, so Claude could not confirm the notes. The text summary now lists every field, in steps 10 to 20, and I redeployed them.
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked what our company playbook says. ChatGPT showed all three parts: the 2,500,000 monthly target, Cooking Oil 5L sold in cartons of 4, and Sales Manager sign-off over 100,000. Screenshot: `chatgpt.png`.
 
 ## Defence video
 

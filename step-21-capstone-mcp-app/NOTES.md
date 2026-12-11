@@ -292,7 +292,7 @@ Staging (`learn-mcp-step-21-staging`) has a second, separate set: Neon branch `s
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked what is running low in my stockroom. Claude called `list_stock` and the stock widget opened inside the chat on the Low filter: 12 products, 7 low or out, 2 out of stock, and for each low item its supplier, quantity on hand, reorder point, status and cost in PKR (`claude.png`). While testing I also found that `get_my_plan` left the other plans out of its text summary, which is all claude.ai passes to the model, so I added them and redeployed production and staging.
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked what is running low. The stock table widget opened in ChatGPT with the Low filter on: 12 products, 7 low or out, 2 out of stock (Ballpoint pen blue and Packing tape 48mm). Screenshot: `chatgpt.png`.
 
 Still to do: the rest of the evaluation above in Claude Desktop and ChatGPT, and `TEST-PLAN.md`.
 

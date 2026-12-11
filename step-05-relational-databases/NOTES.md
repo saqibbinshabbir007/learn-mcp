@@ -147,7 +147,7 @@ I also checked once that the Workers runtime reaches Neon over TLS as `stockroom
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked which three products brought in the most revenue. Claude called `answer_business_question` and listed Cooking Oil 5L (PKR 586,350), Banaspati Ghee 5kg (PKR 401,500) and Sella Rice 5kg (PKR 376,200) from the demo sales data (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked for our top 3 products by revenue. ChatGPT called answer_business_question and showed Cooking Oil 5L first at PKR 586,350, then Banaspati Ghee 5kg and Sella Rice 5kg, the same figures as in Claude. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

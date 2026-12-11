@@ -89,7 +89,7 @@ Next, after my first sign-in, I take `claude.png` and `chatgpt.png`: a limit bei
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked which plan my company is on, how much we have used and what upgrading would give us. `get_my_plan` showed the plan card: Free, 1,000 units a month, none used, resetting on 2027-01-01, the Team plan at $19 a month for 10,000 units and the Business plan at $79 a month for 100,000 units, with an Upgrade on Stripe button that opens Stripe's own page. The first run showed that the text summary did not list the other plans, so Claude could not compare them. I added the plan list to the text in steps 20 and 21 and redeployed. Claude then explained that Team gives ten times the units and Business a hundred times (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked which plan we are on and what plans there are. The plan card opened in ChatGPT: Free, 0 of 1,000 units used, and the Team ($19) and Business ($79) plans with the Upgrade on Stripe button. Used is 0 because get_my_plan, upgrade_plan and who_am_i are free tools by design. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

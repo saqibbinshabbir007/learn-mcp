@@ -86,7 +86,7 @@ CI is `.github/workflows/step-13.yml`.
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked Claude to start the monthly sales report for November 2026. The report runs by year, so Claude started the 2026 report and told me so. The Workflow built it and stopped at `awaiting_approval`. As an admin I approved it and the status became published: 139 orders and PKR 1,931,520 for the year so far (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked ChatGPT to start the 2026 report and check its status. The first answer showed the Workflow running at the "starting" step; when I asked again it had finished and was waiting for approval, with 1,931,520 revenue from 139 orders. The connector did not work at first because I had added it in Plugins without finishing the sign-in; after Connect and Allow access it worked. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

@@ -114,7 +114,7 @@ After the first sign-in I will:
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked which customers bought the most this year and how many orders each placed. `answer_business_question` returned all nine customers with their city, order count and revenue. Al Noor Traders led with PKR 328,330 across 18 orders, and Claude pointed out that Quetta Mart placed only one order (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked for our top 5 customers by revenue with their orders. ChatGPT showed Lahore Traders first at 348,860 from 18 orders, then Al Noor Traders, Sialkot Cash & Carry, Peshawar Grocers and Rawal Mart. Screenshot: `chatgpt.png`.
 
 ## Reflection
 

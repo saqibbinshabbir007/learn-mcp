@@ -116,7 +116,7 @@ One user in a standard company, one in an enterprise company:
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I said a customer got a damaged carton and asked what our policy says about returns. `search_sales_policy` found the returns passages and Claude cited them by line: transit damage must be reported within 48 hours (returns, line 2), an accepted return is given as credit and never as cash (returns, line 5), and unopened goods have a separate 14 day rule (returns, line 1). It also said the policy does not name the proof needed, instead of making one up (`claude.png`).
-- **ChatGPT:** (Added after connecting ChatGPT.)
+- **ChatGPT:** I asked what our policy says about a damaged carton and asked for a citation. ChatGPT called search_sales_policy and answered only from the passage: report within 48 hours, damage in transit, cited as Returns Policy, line 2. Screenshot: `chatgpt.png`.
 
 ## Defence video
 
