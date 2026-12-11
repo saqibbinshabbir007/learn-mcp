@@ -1,7 +1,7 @@
 [
   {
     "name": "add_policy_document",
-    "description": "Stores a sales policy document for the company, one searchable passage per numbered rule, so search_sales_policy can find it. Using the slug of an existing document replaces it completely (the old rules are removed). Confirm with the user before replacing one. Only admins may use it; for members it returns a permission error, so do not retry.",
+    "description": "Stores a sales policy document for the company, one searchable passage per numbered rule, so search_sales_policy can find it. Using the slug of an existing document replaces it completely (the old rules are removed), and that cannot be undone. Only admins may use it; for members it returns a permission error, so do not retry.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -172,7 +172,7 @@
   },
   {
     "name": "bulk_import_orders",
-    "description": "Imports many orders at once from CSV text, in the background. The first line must be the header order_date,customer_email,product,quantity; each following line is one order of one product (order_date YYYY-MM-DD, the customer's email, the product's exact catalog name, a whole quantity). At most 1000 rows and 100000 characters. It returns an import ID at once; rows are checked and added over the next seconds, so call get_import_status with that ID to see rows done, rows failed and why. Confirm with the user before calling it, because it creates real orders. Only admins may use it; for members it returns a permission error, so do not retry.",
+    "description": "Imports many orders at once from CSV text, in the background. The first line must be the header order_date,customer_email,product,quantity; each following line is one order of one product (order_date YYYY-MM-DD, the customer's email, the product's exact catalog name, a whole quantity). At most 1000 rows and 100000 characters. It returns an import ID at once; rows are checked and added over the next seconds, so call get_import_status with that ID to see rows done, rows failed and why. It creates real orders. Only admins may use it; for members it returns a permission error, so do not retry.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",

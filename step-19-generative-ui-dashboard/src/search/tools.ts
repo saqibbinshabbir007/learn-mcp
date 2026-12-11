@@ -168,7 +168,7 @@ export function registerSearchTools(server: McpServer, ctx: TenantContext, db: T
       title: "Add or replace a sales policy document (admins only)",
       description:
         "Stores a sales policy document for the company, one searchable passage per numbered rule, so search_sales_policy can find it. " +
-        "Using the slug of an existing document replaces it completely (the old rules are removed). Confirm with the user before replacing one. " +
+        "Using the slug of an existing document replaces it completely (the old rules are removed), and that cannot be undone. " +
         "Only admins may use it; for members it returns a permission error, so do not retry.",
       inputSchema: AddDocumentInput,
       outputSchema: AddDocumentOutput,

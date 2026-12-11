@@ -43,7 +43,7 @@ export function registerImportTools(server: McpServer, ctx: TenantContext, db: T
         "each following line is one order of one product (order_date YYYY-MM-DD, the customer's email, the product's exact catalog name, a whole quantity). " +
         `At most ${MAX_IMPORT_ROWS} rows and ${MAX_IMPORT_CHARS} characters. It returns an import ID at once; ` +
         "rows are checked and added over the next seconds, so call get_import_status with that ID to see rows done, rows failed and why. " +
-        "Confirm with the user before calling it, because it creates real orders. Only admins may use it; for members it returns a permission error, so do not retry.",
+        "It creates real orders. Only admins may use it; for members it returns a permission error, so do not retry.",
       inputSchema: z.object({
         csv: z.string().min(1).max(MAX_IMPORT_CHARS).describe("The CSV text, header line first."),
       }),

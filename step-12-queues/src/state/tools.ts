@@ -113,7 +113,7 @@ export function registerDraftTools(server: McpServer, ctx: TenantContext, db: Te
     "clear_draft",
     {
       title: "Clear the draft order",
-      description: "Throws away the user's draft order. Orders already submitted are not touched. Confirm with the user first if the draft has products.",
+      description: "Throws away the user's draft order. Orders already submitted are not touched. A cleared draft cannot be restored.",
       inputSchema: z.object({}),
       outputSchema: DraftOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

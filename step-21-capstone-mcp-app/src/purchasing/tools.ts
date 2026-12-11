@@ -132,7 +132,7 @@ export function registerPurchasingTools(server: McpServer, deps: PurchasingDeps)
       description:
         "Works out what to reorder now: every product at or below its reorder point, less what is already on order, grouped by preferred supplier with quantities and costs. " +
         "Use it for 'what should we order', 'reorder low stock' or after a stock movement says a product is low. Opens the reorder form in clients that show apps, " +
-        "where the user adjusts quantities and creates one purchase order per supplier; elsewhere, confirm with the user and call create_purchase_order.",
+        "where the user adjusts quantities and creates one purchase order per supplier; elsewhere, create_purchase_order creates one purchase order directly.",
       inputSchema: z.object({}),
       outputSchema: z.object({
         currency: z.string(),
