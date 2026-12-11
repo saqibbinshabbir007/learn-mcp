@@ -20,7 +20,7 @@ import {
   setReorderRule,
   setSupplierPrice,
 } from "./inventory";
-import { failure, fail, managersOnly, ok } from "./results";
+import { failure, fail, managersOnly, ok, was } from "./results";
 
 const Sku = z
   .string()
@@ -241,8 +241,12 @@ export function registerInventoryTools(server: McpServer, ctx: TenantContext, db
       if (!isManager) return managersOnly("change reorder rules");
       if (input.reorder_point === undefined && input.reorder_qty === undefined) return fail("Give a new reorder_point, reorder_qty or both.");
       try {
-        const row = await db.write((q) => setReorderRule(q, ctx.orgId, input));
-        return ok(`${row.sku} now reorders at ${row.reorder_point}, ${row.reorder_qty} at a time (${row.on_hand} on hand, ${row.status}).`, row);
+        const { row, before } = await db.write((q) => setReorderRule(q, ctx.orgId, input));
+        return ok(
+          `${row.sku} now reorders at ${row.reorder_point}${was(row.reorder_point, before.reorder_point)}, ` +
+            `${row.reorder_qty} at a time${was(row.reorder_qty, before.reorder_qty)} (${row.on_hand} ${row.unit} on hand, ${row.status}).`,
+          row,
+        );
       } catch (error) {
         return failure("set_reorder_rule", ctx.requestId, error);
       }
@@ -329,14 +333,26 @@ export function registerInventoryTools(server: McpServer, ctx: TenantContext, db
         unit_cost: z.number().min(0).max(10_000_000).describe("Price per unit in the company's currency."),
         preferred: z.boolean().optional(),
       }),
-      outputSchema: z.object({ supplier: z.string(), sku: z.string(), name: z.string(), unit_cost: z.number(), preferred: z.boolean() }),
+      outputSchema: z.object({
+        supplier: z.string(),
+        sku: z.string(),
+        name: z.string(),
+        unit_cost: z.number(),
+        previous_cost: z.number().nullable(),
+        preferred: z.boolean(),
+        was_preferred: z.boolean(),
+      }),
       annotations: { ...WRITE, idempotentHint: true },
     },
     async (input) => {
       if (!isManager) return managersOnly("change supplier prices");
       try {
         const r = await db.write((q) => setSupplierPrice(q, ctx.orgId, input));
-        return ok(`${r.supplier} now charges ${r.unit_cost} for ${r.sku} ${r.name}${r.preferred ? " and is its preferred supplier" : ""}.`, r);
+        const cur = await currency();
+        const money = (n: number) => `${cur} ${n.toLocaleString("en-US")}`;
+        const price = r.previous_cost === null ? " (new to their catalog)" : was(money(r.unit_cost), money(r.previous_cost));
+        const preferred = r.preferred ? (r.was_preferred ? " It was already the preferred supplier." : " It is now the preferred supplier.") : "";
+        return ok(`${r.supplier} now charges ${money(r.unit_cost)} for ${r.sku} ${r.name}${price}.${preferred}`, r);
       } catch (error) {
         return failure("set_supplier_price", ctx.requestId, error);
       }

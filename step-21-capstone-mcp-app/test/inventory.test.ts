@@ -138,7 +138,11 @@ describe("catalog, suppliers and prices", () => {
 
     // A second supplier for an existing product, made the preferred one.
     const price = await call(sana.token, "set_supplier_price", { supplier: "Quetta", sku: "GLOVE-L", unit_cost: 1100, preferred: true });
-    expect(price.result?.structuredContent).toMatchObject({ supplier: "Quetta Traders", preferred: true });
+    expect(price.result?.structuredContent).toMatchObject({ supplier: "Quetta Traders", preferred: true, previous_cost: null, was_preferred: false });
+    // The reply says what changed, so the model does not claim a change that did not happen.
+    expect(text(price)).toContain("now charges PKR 1,100 for GLOVE-L Work gloves large (new to their catalog). It is now the preferred supplier.");
+    const again = await call(sana.token, "set_supplier_price", { supplier: "Quetta", sku: "GLOVE-L", unit_cost: 1100, preferred: true });
+    expect(text(again)).toContain("PKR 1,100 for GLOVE-L Work gloves large (unchanged). It was already the preferred supplier.");
     const glove = await call(sana.token, "get_product", { sku: "GLOVE-L" });
     expect((glove.result?.structuredContent?.suppliers as { supplier: string; preferred: boolean }[]).map((s) => [s.supplier, s.preferred])).toEqual([
       ["Quetta Traders", true],
@@ -150,5 +154,8 @@ describe("catalog, suppliers and prices", () => {
     expect(text(await call(staffToken, "set_reorder_rule", { sku: "WRAP-50", reorder_point: 20 }))).toContain("Only managers");
     const changed = await call(sana.token, "set_reorder_rule", { sku: "WRAP-50", reorder_point: 20 });
     expect(changed.result?.structuredContent).toMatchObject({ reorder_point: 20, reorder_qty: 20, status: "low" });
+    expect(text(changed)).toContain("WRAP-50 now reorders at 20 (was 8), 20 at a time (unchanged)");
+    const again = await call(sana.token, "set_reorder_rule", { sku: "WRAP-50", reorder_point: 20 });
+    expect(text(again)).toContain("now reorders at 20 (unchanged)");
   });
 });

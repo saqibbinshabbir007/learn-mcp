@@ -12,6 +12,14 @@ export function fail(text: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text }] };
 }
 
+/**
+ * Says what a write changed, so the model does not guess the old value from
+ * the user's wording: " (was 10)" or " (unchanged)".
+ */
+export function was(now: string | number, old: string | number): string {
+  return now === old ? " (unchanged)" : ` (was ${old})`;
+}
+
 /** A 403-style answer. The model is told not to retry, because the role, not the input, is the problem. */
 export function managersOnly(action: string): CallToolResult {
   return fail(`Only managers can ${action}. You are staff in this company, so do not retry; ask a manager to do it.`);

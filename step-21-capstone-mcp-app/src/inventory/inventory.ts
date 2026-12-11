@@ -243,13 +243,29 @@ export async function addSupplier(
 export async function setSupplierPrice(q: Queryable, orgId: string, input: { supplier: string; sku: string; unit_cost: number; preferred?: boolean }) {
   const supplier = await supplierByName(q, orgId, input.supplier);
   const product = (await productsBySku(q, orgId, [input.sku])).get(normalizeSku(input.sku))!;
+  const before = (
+    await q.query<{ unit_cost: number }>("SELECT unit_cost::float8 AS unit_cost FROM supplier_products WHERE org_id = $1 AND supplier_id = $2 AND product_id = $3", [
+      orgId,
+      supplier.supplier_id,
+      product.product_id,
+    ])
+  ).rows[0];
+  const wasPreferred = product.preferred_supplier_id === supplier.supplier_id;
   await q.query(
     `INSERT INTO supplier_products (org_id, supplier_id, product_id, unit_cost) VALUES ($1, $2, $3, $4)
      ON CONFLICT (org_id, supplier_id, product_id) DO UPDATE SET unit_cost = EXCLUDED.unit_cost`,
     [orgId, supplier.supplier_id, product.product_id, input.unit_cost],
   );
   if (input.preferred) await q.query("UPDATE products SET preferred_supplier_id = $3 WHERE org_id = $1 AND product_id = $2", [orgId, product.product_id, supplier.supplier_id]);
-  return { supplier: supplier.name, sku: product.sku, name: product.name, unit_cost: input.unit_cost, preferred: input.preferred ?? product.preferred_supplier_id === supplier.supplier_id };
+  return {
+    supplier: supplier.name,
+    sku: product.sku,
+    name: product.name,
+    unit_cost: input.unit_cost,
+    previous_cost: before?.unit_cost ?? null,
+    preferred: input.preferred || wasPreferred,
+    was_preferred: wasPreferred,
+  };
 }
 
 export async function addProduct(
@@ -277,14 +293,20 @@ export async function addProduct(
   return (await q.query<StockRow>(`${STOCK_SQL} WHERE sku = $2`, [orgId, sku])).rows[0]!;
 }
 
-export async function setReorderRule(q: Queryable, orgId: string, input: { sku: string; reorder_point?: number; reorder_qty?: number }): Promise<StockRow> {
+/** Changes a reorder rule and returns the new stock row with the rule as it was before. */
+export async function setReorderRule(
+  q: Queryable,
+  orgId: string,
+  input: { sku: string; reorder_point?: number; reorder_qty?: number },
+): Promise<{ row: StockRow; before: { reorder_point: number; reorder_qty: number } }> {
   const sku = normalizeSku(input.sku);
-  await productsBySku(q, orgId, [sku]);
+  const product = (await productsBySku(q, orgId, [sku])).get(sku)!;
   await q.query(
     "UPDATE products SET reorder_point = coalesce($3, reorder_point), reorder_qty = coalesce($4, reorder_qty) WHERE org_id = $1 AND sku = $2",
     [orgId, sku, input.reorder_point ?? null, input.reorder_qty ?? null],
   );
-  return (await q.query<StockRow>(`${STOCK_SQL} WHERE sku = $2`, [orgId, sku])).rows[0]!;
+  const row = (await q.query<StockRow>(`${STOCK_SQL} WHERE sku = $2`, [orgId, sku])).rows[0]!;
+  return { row, before: { reorder_point: product.reorder_point, reorder_qty: product.reorder_qty } };
 }
 
 export type ReorderSuggestion = {
