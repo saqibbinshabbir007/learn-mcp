@@ -319,6 +319,10 @@ Staging (`learn-mcp-step-21-staging`) has a second, separate set: Neon branch `s
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked what is running low in my stockroom. Claude called `list_stock` and the stock widget opened inside the chat on the Low filter: 12 products, 7 low or out, 2 out of stock, and for each low item its supplier, quantity on hand, reorder point, status and cost in PKR (`claude.png`). While testing I also found that `get_my_plan` left the other plans out of its text summary, which is all claude.ai passes to the model, so I added them and redeployed production and staging.
 - **ChatGPT:** I asked what is running low. The stock table widget opened in ChatGPT with the Low filter on: 12 products, 7 low or out, 2 out of stock (Ballpoint pen blue and Packing tape 48mm). Screenshot: `chatgpt.png`.
+- **Three more screens in each client.** Each came from a plain request, with no tool named:
+  - "What should we reorder this week?" opened the reorder form (`claude-reorder-form.png`, `chatgpt-reorder-form.png`).
+  - "Give me an overview of the stockroom." opened the KPI dashboard (`claude-dashboard.png`, `chatgpt-dashboard.png`).
+  - Creating or asking for an order opened the purchase-order card (`claude-po-card.png`, `chatgpt-po-card.png`). In Claude Desktop it was PO-00007 waiting for approval. In ChatGPT it was the same order after I cancelled it.
 
 Still to do: the full run of `TEST-PLAN.md`, with the staff and outsider accounts.
 
