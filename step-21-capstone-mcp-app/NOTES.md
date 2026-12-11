@@ -289,6 +289,8 @@ Staging (`learn-mcp-step-21-staging`) has a second, separate set: Neon branch `s
 
 **Stripe is connected in test mode.** `npm run stripe:setup` created the Team and Business prices in my Stripe sandbox, their IDs are in `wrangler.jsonc`, and production and staging each have their own webhook endpoint and signing secret. I checked each endpoint live: no signature gets 400, a correct signature gets 200.
 
+**I tested the upgrade live.** `get_my_plan` gave a signed upgrade link for the Team plan, which sent me to Stripe's sandbox Checkout. I paid with a Stripe test card through Link, landed on my `/billing/done` page, and the webhook moved my company from Free to Team. `get_my_plan` then showed Team, 10,000 units, status active, with the 13 units already used this month kept.
+
 ## Tested in Claude and ChatGPT
 
 - **Claude:** I added a custom connector with the `/mcp` URL, signed in with my Stockroom account and allowed access. I asked what is running low in my stockroom. Claude called `list_stock` and the stock widget opened inside the chat on the Low filter: 12 products, 7 low or out, 2 out of stock, and for each low item its supplier, quantity on hand, reorder point, status and cost in PKR (`claude.png`). While testing I also found that `get_my_plan` left the other plans out of its text summary, which is all claude.ai passes to the model, so I added them and redeployed production and staging.

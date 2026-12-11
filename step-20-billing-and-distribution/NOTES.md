@@ -84,7 +84,7 @@ Staging (`learn-mcp-step-20-staging`) has a second, separate set: Neon branch `s
 
 **Stripe is connected in test mode.** `npm run stripe:setup` created the Team and Business prices in my Stripe sandbox, and their IDs are in `wrangler.jsonc` for both environments. Each environment has its own webhook endpoint at `/billing/stripe-webhook`, and so its own signing secret, set with `wrangler secret` together with `STRIPE_SECRET_KEY`. I checked each endpoint live: a request with no signature gets 400, and one signed with that endpoint's secret gets 200.
 
-Next, after my first sign-in, I take `claude.png` and `chatgpt.png`: a limit being reached, and `get_my_plan` after a test-mode upgrade with card 4242 4242 4242 4242.
+**The test-mode upgrade works end to end.** From the plan card in ChatGPT I pressed Upgrade on Stripe. ChatGPT asked before opening the link, and my server's signed `/billing/checkout` link sent me to Stripe's sandbox Checkout for Stockroom Team. I paid with Stripe's test card 4242 4242 4242 4242 on Stripe's page and landed on my `/billing/done` page. Within seconds Stripe's signed webhook had moved my company from Free to Team: `get_my_plan` then showed Team, 10,000 units a month, status active. Stripe showed the price in PKR (5,461.51) because it converts $19 for a Pakistani card holder; the plan itself is priced in dollars.
 
 ## Tested in Claude and ChatGPT
 
